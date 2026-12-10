@@ -224,3 +224,8 @@ console.log("──");
 console.log(`通過 ${pass}｜失敗 ${fail}`);
 process.exit(fail ? 1 : 0);
 JS
+rc=$?
+
+# 規則檔健檢（playground/checkup.js）的測試一起跑，CI 的兩個 workflow 都會涵蓋
+bash "$ROOT/tests/checkup.test.sh" || rc=1
+exit "$rc"

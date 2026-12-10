@@ -3,6 +3,7 @@ import { compileGuardRules, refreshGuardMeta, renderGuardEditor, renderGuardResu
 import { h } from "./dom.js";
 import { fromTeamTsv, TEAM_FILE, toTeamTsv } from "./team-tsv.js";
 import { computeLoad, refreshLoadCounts, renderLoadEditor, renderLoadResults } from "./load-view.js";
+import { copyDeepPrompt, renderCheckup } from "./checkup-view.js";
 
 const DEFAULT_COMMANDS = [
   "git push origin main --force",
@@ -23,7 +24,7 @@ const DEFAULT_FILES = [
 ].join("\n");
 
 const RENDER_DELAY_MS = 120;
-const TABS = Object.freeze(["guard", "load"]);
+const TABS = Object.freeze(["guard", "load", "checkup"]);
 
 const $ = (id) => document.getElementById(id);
 
@@ -165,6 +166,22 @@ function bindTabs() {
   }
 }
 
+// 規則檔健檢：貼上的內容只放在這個變數，不進 state，所以不會寫進網址 hash
+let checkupText = "";
+let checkupTimer = 0;
+
+function bindCheckup() {
+  $("checkup-input").addEventListener("input", (e) => {
+    checkupText = e.target.value;
+    clearTimeout(checkupTimer);
+    checkupTimer = setTimeout(() => renderCheckup($("checkup-results"), $("checkup-summary"), checkupText), RENDER_DELAY_MS);
+  });
+  $("checkup-copy").addEventListener("click", async () => {
+    $("checkup-copy-status").textContent = await copyDeepPrompt(checkupText, $("checkup-prompt"));
+  });
+  renderCheckup($("checkup-results"), $("checkup-summary"), checkupText);
+}
+
 function bindControls() {
   $("commands").addEventListener("input", (e) => setState({ commands: e.target.value }));
   $("files").addEventListener("input", (e) => setState({ files: e.target.value }));
@@ -252,6 +269,7 @@ async function init() {
   $("files").value = state.files;
   bindTabs();
   bindControls();
+  bindCheckup();
   renderEditors();
   selectTab(state.tab);
   renderResults();
