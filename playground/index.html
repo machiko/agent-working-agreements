@@ -22,6 +22,9 @@
       <button id="tab-load" class="tab" role="tab" type="button" aria-controls="panel-load" aria-selected="false" tabindex="-1">
         <span class="tab-num mono">02</span> 守則載入
       </button>
+      <button id="tab-checkup" class="tab" role="tab" type="button" aria-controls="panel-checkup" aria-selected="false" tabindex="-1">
+        <span class="tab-num mono">03</span> 規則檔健檢
+      </button>
     </nav>
   </header>
 
@@ -87,10 +90,33 @@
         </section>
       </div>
     </section>
+    <section id="panel-checkup" class="panel" role="tabpanel" aria-labelledby="tab-checkup" hidden>
+      <div class="workbench">
+        <section class="editor" aria-labelledby="checkup-input-heading">
+          <div class="editor-head">
+            <h2 id="checkup-input-heading"><label for="checkup-input">你的規則檔</label></h2>
+            <p class="hint">貼上 <code class="mono">CLAUDE.md</code>、<code class="mono">AGENTS.md</code>、<code class="mono">.cursorrules</code> 這類每次都會載入的檔案。內容只在你的瀏覽器裡檢查，不會上傳，也不會寫進網址。</p>
+          </div>
+          <textarea id="checkup-input" class="mono sample-input" rows="16" spellcheck="false" placeholder="- 寫乾淨易讀的程式碼&#10;- 注意安全性&#10;- commit 前一定要跑 `npm test`"></textarea>
+          <div class="actions">
+            <button id="checkup-copy" type="button" class="button">複製深度健檢 prompt</button>
+          </div>
+          <p class="hint">這頁只做看得出來的檢查（籠統用語、強調詞、重複、長度…）。「拿掉這一行會不會做錯」這種判斷，複製 prompt 貼到你自己的 AI 做。</p>
+          <p id="checkup-copy-status" class="hint" aria-live="polite"></p>
+          <textarea id="checkup-prompt" class="mono sample-input" rows="6" readonly hidden aria-label="深度健檢 prompt"></textarea>
+        </section>
+
+        <section class="bench" aria-labelledby="checkup-results-heading">
+          <h2 id="checkup-results-heading">健檢結果</h2>
+          <p id="checkup-summary" class="summary" aria-live="polite"></p>
+          <div id="checkup-results" class="results"></div>
+        </section>
+      </div>
+    </section>
   </main>
 
   <footer class="colophon">
-    <p>網址會記住你改過的內容，複製連結就能分享這組測試。 · <a href="https://github.com/machiko/agent-working-agreements">GitHub</a></p>
+    <p>網址會記住你在「指令攔截」「守則載入」改過的內容，複製連結就能分享這組測試；「規則檔健檢」貼上的內容不會寫進網址。 · <a href="https://github.com/machiko/agent-working-agreements">GitHub</a></p>
   </footer>
 </body>
 </html>

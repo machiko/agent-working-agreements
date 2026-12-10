@@ -350,7 +350,13 @@ mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); 
 @media (max-width: 860px) {
   .workbench { grid-template-columns: minmax(0, 1fr); }
   .editor { position: static; max-height: 28rem; }
-  .tab { padding: var(--space-2) var(--space-3); }
+  .tab { padding: var(--space-2) var(--space-3); white-space: nowrap; }
+  /* 健檢頁的輸入區不限高，複製 prompt 的按鈕才不會被捲到看不見 */
+  #panel-checkup .editor { max-height: none; }
+}
+
+@media (max-width: 480px) {
+  .tab-num { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -375,3 +381,10 @@ mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); 
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* 規則檔健檢 */
+.checkup-rows { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
+.checkup-row { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.checkup-line { flex: none; color: var(--miss); font-size: var(--text-sm); }
+.checkup-text { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.checkup-note { flex: none; color: var(--ink-soft); font-size: var(--text-sm); }
