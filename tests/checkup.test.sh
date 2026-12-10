@@ -169,6 +169,28 @@ console.log("▸ 真實規則檔常見寫法不誤報");
   check("粗體小標（**怎麼做：**）不算重複", r.duplicates.length === 0);
 }
 
+console.log("▸ 審查修正（agyrev 第 4 段）");
+{
+  const r = runCheckup("- An important note about `config.json`\n- Run lint before pushing\n");
+  check("hook：小寫 important 不觸發；before（不分大小寫）照常觸發", lines(r.hook).join() === "2");
+}
+{
+  const r = runCheckup("## 為什麼要用 npm\n\n- 用 npm\n");
+  check("標題裡的理由詞不豁免整段清單", lines(r.noReason).join() === "3");
+}
+{
+  const r = runCheckup("---\n\n# 標題\n\n- 一定要用 npm\n- 務必寫理由\n- IMPORTANT x\n\n---\n");
+  check("開頭的 --- 若不是 YAML（沒有 key: 行或有標題），不當成 frontmatter", r.emphasis.count === 3);
+}
+{
+  const r = runCheckup("````markdown\n```\n盡量\n```\n盡量\n````\n- 盡量寫測試\n");
+  check("四個反引號的 fence 包三個反引號時，內層不提前結束", lines(r.vague).join() === "7");
+}
+{
+  const r = runCheckup("- `any`：禁止使用\n- CI/CD：所有 PR 必須通過檢查\n- `npm test`：跑測試\n");
+  check("冒號後有禁令詞的項目不當速查略過", lines(r.noReason).join() === "1,2");
+}
+
 console.log("▸ 給畫面用的欄位");
 {
   const r = runCheckup("- 寫乾淨的程式碼\n- 寫乾淨的程式碼\n- IMPORTANT a\n- IMPORTANT b\n- IMPORTANT c\n");

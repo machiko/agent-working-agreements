@@ -10,16 +10,21 @@ const VAGUE_EN_RE_ALL = new RegExp(`\\b(?:${VAGUE_EN.join("|")})\\b`, "gi");
 const EMPHASIS_RE = /\b(?:IMPORTANT|MUST|NEVER|ALWAYS|CRITICAL)\b|一定要|務必|絕不|絕對不|絕對禁止/g;
 const EMPHASIS_LIMIT = 2;
 
-const HOOK_TRIGGER_RE = /\b(?:IMPORTANT|MUST|NEVER|ALWAYS|CRITICAL)\b|一定要|務必|絕不|絕對不|絕對禁止|每次|之前|前一定|\bbefore\b/i;
+// 強調詞只認大寫（小寫 important 多半是一般英文）；時機詞 before 不分大小寫
+const HOOK_TRIGGER_RE = /\b(?:IMPORTANT|MUST|NEVER|ALWAYS|CRITICAL)\b|一定要|務必|絕不|絕對不|絕對禁止|每次|之前|前一定/;
+const HOOK_TIMING_EN_RE = /\bbefore\b/i;
 const HOOK_ACTION_RE = /跑測試|\brun (?:the )?tests?\b|\blint\b|\bformat\b|commit 前|push 前/i;
 const INLINE_CODE_RE = /`[^`]+`/;
 
 const REASON_RE = /因為|為什麼|避免|以免|否則|不然|曾|事故|\bbecause\b|\bso that\b|\bto avoid\b|\botherwise\b|\brationale\b|\bwhy\b|\breasons?\b/i;
 const LIST_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s+/;
 const HEADING_RE = /^(#{1,6})\s+\S/;
-const FENCE_RE = /^\s*(```|~~~)/;
+const FENCE_RE = /^\s*(`{3,}|~{3,})/;
 // 「- `npm test`：跑測試」「- docs/a.md：說明」「- [架構](docs/a.md)」這類速查或連結清單，不是規則
 const REFERENCE_ITEM_RE = /^(?:`[^`]+`|\[[^\]]+\]\([^)]*\)|[\w.-]*\/[\w./-]*|[\w-]+\.[a-z]{1,5})\s*(?:[:：—–]|$)/i;
+// 冒號後面是禁令或要求的，是規則不是速查（例：「- `any`：禁止使用」）
+const DIRECTIVE_RE = /禁止|不要|不可|不得|必須|一律|一定要|務必|\b(?:never|must|always|don't|do not)\b/i;
+const YAML_KEY_RE = /^[\w-]+\s*:/;
 const LONG_SECTION_LINES = 40;
 const CHECKBOX_RE = /^\[[ xX]\]\s/;
 // 「**怎麼做：**」這類粗體小標，各段都會出現，不算重複
@@ -32,17 +37,28 @@ function maskQuoted(line) {
   return line.replace(/`[^`]*`/g, (m) => " ".repeat(m.length)).replace(/「[^」]*」/g, (m) => " ".repeat(m.length));
 }
 
+/** 開頭的 YAML frontmatter 結束在第幾行（沒有回傳 -1）：要有 key: 行、不能有 Markdown 標題 */
+function frontmatterEnd(rows) {
+  if (rows[0]?.trim() !== "---") return -1;
+  const end = rows.findIndex((t, i) => i > 0 && t.trim() === "---");
+  if (end < 0) return -1;
+  const body = rows.slice(1, end);
+  return body.some((t) => YAML_KEY_RE.test(t)) && !body.some((t) => HEADING_RE.test(t)) ? end : -1;
+}
+
 /** 逐行標記是否不屬於規則本文：程式碼區塊（含 fence 行）與開頭的 YAML frontmatter */
 function markNonProse(rows) {
-  const frontmatterEnd = rows[0]?.trim() === "---" ? rows.findIndex((t, i) => i > 0 && t.trim() === "---") : -1;
-  let inside = false;
+  const fmEnd = frontmatterEnd(rows);
+  let fence = null; // 開啟中的 fence，例如 "```" 或 "````"；要同字元、長度不小於它才關閉
   return rows.map((text, i) => {
-    if (i <= frontmatterEnd) return true;
-    if (FENCE_RE.test(text)) {
-      inside = !inside;
-      return true;
+    if (i <= fmEnd) return true;
+    const m = FENCE_RE.exec(text);
+    if (!fence) {
+      if (m) fence = m[1];
+      return Boolean(m);
     }
-    return inside;
+    if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !text.trim().slice(m[1].length).trim()) fence = null;
+    return true;
   });
 }
 
@@ -77,7 +93,8 @@ function findHookCandidates(rows) {
   return rows
     .filter((row) => {
       const masked = maskQuoted(row.text);
-      return HOOK_TRIGGER_RE.test(masked) && (INLINE_CODE_RE.test(row.text) || HOOK_ACTION_RE.test(masked));
+      const trigger = HOOK_TRIGGER_RE.test(masked) || HOOK_TIMING_EN_RE.test(masked);
+      return trigger && (INLINE_CODE_RE.test(row.text) || HOOK_ACTION_RE.test(masked));
     })
     .map(hit);
 }
@@ -97,7 +114,7 @@ function findNoReason(rows) {
   const reasoned = new Set(
     rows
       .map((row, i) => ({ row, section: sections[i] }))
-      .filter(({ row }) => !LIST_ITEM_RE.test(row.text) && !/^\s/.test(row.text) && REASON_RE.test(row.text))
+      .filter(({ row }) => !LIST_ITEM_RE.test(row.text) && !HEADING_RE.test(row.text) && !/^\s/.test(row.text) && REASON_RE.test(row.text))
       .map(({ section }) => section),
   );
   const result = [];
@@ -105,7 +122,7 @@ function findNoReason(rows) {
     const item = LIST_ITEM_RE.exec(row.text);
     if (!item || reasoned.has(sections[i])) continue;
     const content = row.text.slice(item[0].length);
-    if (REFERENCE_ITEM_RE.test(content) || CHECKBOX_RE.test(content)) continue;
+    if ((REFERENCE_ITEM_RE.test(content) && !DIRECTIVE_RE.test(content)) || CHECKBOX_RE.test(content)) continue;
     const indent = item[1].length;
     let block = row.text;
     let prev = row;

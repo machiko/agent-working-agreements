@@ -25,6 +25,8 @@ const ITEMS = Object.freeze([
     title: "強調詞太多",
     advice: (r) => `共 ${r.emphasis.count} 處。「IMPORTANT」「一定要」只留給真正零例外的一兩條，到處都加就等於沒加。`,
     rows: (r) => (r.emphasis.flagged ? groupByLine(r.emphasis.hits) : []),
+    // 徽章顯示總處數，跟「共 N 處」一致（同一行多個詞會合併成一列）
+    badge: (r) => r.emphasis.count,
     passText: (r) => `共 ${r.emphasis.count} 處，在 2 處以內`,
   },
   {
@@ -69,7 +71,7 @@ function itemCard(item, result) {
     h(
       "div",
       { class: "verdict-head" },
-      h("span", { class: "verdict-badge mono" }, ok ? "OK" : String(rows.length)),
+      h("span", { class: "verdict-badge mono" }, ok ? "OK" : String(item.badge ? item.badge(result) : rows.length)),
       h("span", { class: "verdict-command" }, item.title),
     ),
     ok
@@ -94,8 +96,8 @@ export function renderCheckup(container, summary, text) {
     container.replaceChildren();
     return;
   }
-  const { lines, tokens, flaggedLines } = result.stats;
-  summary.textContent = `${lines} 行、約 ${tokens.toLocaleString()} tokens（每次開工都會讀進去）｜${flaggedLines} 行可能需要處理`;
+  const { lines, chars, tokens, flaggedLines } = result.stats;
+  summary.textContent = `${lines} 行、${chars.toLocaleString()} 字元、約 ${tokens.toLocaleString()} tokens（每次開工都會讀進去）｜${flaggedLines} 行可能需要處理`;
   container.replaceChildren(...ITEMS.map((item) => itemCard(item, result)));
 }
 
@@ -110,6 +112,7 @@ export async function copyDeepPrompt(text, fallback) {
   const prompt = buildDeepPrompt(text);
   try {
     await navigator.clipboard.writeText(prompt);
+    fallback.hidden = true;
     return "已複製。貼到你平常用的 AI（Claude、Cursor、ChatGPT…），它會逐條給「保留／改寫／建議刪除／待你確認」。";
   } catch {
     fallback.hidden = false;

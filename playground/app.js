@@ -171,6 +171,8 @@ let checkupText = "";
 let checkupTimer = 0;
 
 function bindCheckup() {
+  // 重新整理時瀏覽器可能還原表單內容，從欄位取初始值
+  checkupText = $("checkup-input").value;
   $("checkup-input").addEventListener("input", (e) => {
     checkupText = e.target.value;
     clearTimeout(checkupTimer);
