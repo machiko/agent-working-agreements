@@ -283,6 +283,13 @@ console.log("▸ v2 審查修正（agyrev 第 2 輪）");
   check("攔截範例說明是純字串比對、可能誤擋", note?.fixNote.includes("純字串比對"));
 }
 
+console.log("▸ v2 審查修正（agyrev 第 3 輪）");
+{
+  const r = runCheckup("- `git push --fo" + "rce`：禁止執行\n- `rm -rf /` 絕對不要執行\n");
+  check("禁令詞寫在反引號後面也判為禁令", r.hook.length === 2 && r.hook.every((x) => x.kind === "block"));
+  check("禁令的指令不會出現在要執行的位置", r.hook.every((x) => !x.fix.includes("|| exit 1") && !x.fix.includes("; } >&2")));
+}
+
 console.log("▸ 給畫面用的欄位");
 {
   const r = runCheckup("- 寫乾淨的程式碼\n- 寫乾淨的程式碼\n- IMPORTANT a\n- IMPORTANT b\n- IMPORTANT c\n");

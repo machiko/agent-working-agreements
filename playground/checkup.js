@@ -32,6 +32,8 @@ const HOOK_PROHIBIT_RE = /禁止|不要(?!忘)|不得/;
 const PROHIBIT_RE = /禁止|不要(?!忘)|不可|不得|請勿|絕不|絕對不|\b(?:never|don't|do not)\b/i;
 const HOOK_GIT_RE = /\b(?:commit|push)\b/i;
 // 反引號裡要是 git 指令才算（`src/push-notification.ts`、`db.commit()` 不算）
+// 「一定要跑 `X`」的跑：反引號前有這個字才算要執行的檢查
+const RUN_VERB_RE = /跑|執行|\brun\b/i;
 const GIT_CMD_RE = /\bgit\s+(?:commit|push)\b/i;
 const COMMIT_MSG_RE = /commit\s*訊息|commit message/i;
 const PUSH_RE = /\bpush/i;
@@ -133,13 +135,17 @@ function findHookCandidates(rows) {
 }
 
 /**
- * 禁令詞出現在第一段反引號「之前」才算禁令（「禁止執行 `X`」）；
- * 「commit 前一定要跑 `npm test`，失敗就不要 commit」的禁令在後面，是必跑檢查。
+ * 有禁令詞就預設當禁令（寧可只給攔截範例，也不能把不准做的指令拿去執行）。
+ * 唯一例外：反引號前面有「跑／執行／run」而且沒有禁令詞，例如
+ * 「commit 前一定要跑 `npm test`，失敗就不要 commit」，這是必跑檢查。
  */
 function isProhibition(line) {
   const masked = maskQuoted(line);
+  if (!PROHIBIT_RE.test(masked)) return false;
   const codeAt = line.indexOf("`");
-  return PROHIBIT_RE.test(codeAt < 0 ? masked : masked.slice(0, codeAt));
+  if (codeAt < 0) return true;
+  const before = masked.slice(0, codeAt);
+  return PROHIBIT_RE.test(before) || !RUN_VERB_RE.test(before);
 }
 
 function hookKind(line) {
