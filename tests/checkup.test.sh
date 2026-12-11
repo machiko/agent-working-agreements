@@ -77,11 +77,13 @@ console.log("▸ 可能沒寫理由");
   check("A7 有「因為」就不命中", r.noReason.length === 0);
 }
 {
-  const r = runCheckup("- 套件管理用 npm。\n");
-  check("A8 沒理由詞命中", lines(r.noReason).join() === "1");
+  const r = runCheckup("- 不要用 yarn。\n");
+  check("A8 指令句沒理由詞命中", lines(r.noReason).join() === "1");
+  const fact = runCheckup("- 套件管理用 npm。\n");
+  check("A8 負向：不是指令句（事實陳述）不檢查", fact.noReason.length === 0);
 }
 {
-  const r = runCheckup("- 不要 force push\n  否則會蓋掉別人的 commit\n1. 用 pnpm\n");
+  const r = runCheckup("- 不要 force push\n  否則會蓋掉別人的 commit\n1. 一律用 pnpm\n");
   check("續行裡的理由算數；編號清單也檢查", lines(r.noReason).join() === "3");
 }
 {
@@ -99,13 +101,22 @@ console.log("▸ 重複");
   check("分隔線這類符號行不算重複", r.duplicates.length === 0);
 }
 
-console.log("▸ 過長段落");
+console.log("▸ 段落載入成本（取代過長段落）");
 {
   const body = (n) => Array.from({ length: n }, (_, i) => `第 ${i + 1} 行`).join("\n");
-  const r41 = runCheckup(`## 長段落\n${body(41)}\n## 下一段\n短\n`);
-  check("A10 41 行命中", r41.longSections.length === 1 && r41.longSections[0].line === 1 && r41.longSections[0].bodyLines === 41);
-  const r40 = runCheckup(`## 剛好\n${body(40)}\n`);
-  check("A10 40 行不命中", r40.longSections.length === 0);
+  const text = `# 標題\n前言\n## 小段\n短\n## 大段\n${body(80)}\n## 中段\n${body(10)}\n`;
+  const r = runCheckup(text);
+  check("B6 依 tokens 由大到小", r.sections.map((s) => s.title).join() === "## 大段,## 中段,## 小段");
+  check("B6 各段加總 ≤ 全檔", r.sections.reduce((n, s) => n + s.tokens, 0) <= r.stats.tokens);
+  check("B6 share 是佔全檔比例（0～1）", r.sections.every((s) => s.share > 0 && s.share <= 1));
+  check("B6 最大段 ≥150 tokens 標 heavy，其他不標", r.sections[0].tokens >= 150 && r.sections[0].heavy && !r.sections[1].heavy && !r.sections[2].heavy);
+  check("B6 段落帶起始行號與非空行數", r.sections[0].line === 5 && r.sections[0].lines === 80);
+  const oneH2 = runCheckup("# 專案規則\n前言\n## 唯一的段\n內容\n");
+  check("有 ## 就以 ## 為段落，# 大標題不算一段", oneH2.sections.map((x) => x.title).join() === "## 唯一的段");
+  const h1Only = runCheckup("# 甲\n內容\n# 乙\n內容\n");
+  check("沒有 ## 時退回用 # 分段", h1Only.sections.length === 2);
+  const small = runCheckup("## 只有一段\n短短的\n");
+  check("B6 最大段 <150 tokens 不標 heavy", small.sections.length === 1 && !small.sections[0].heavy);
   const rDup = runCheckup("## 長段落\n" + body(41));
   check("長段落的「第 N 行」不被當成重複", rDup.duplicates.length === 0);
 }
@@ -141,19 +152,16 @@ console.log("▸ 真實規則檔常見寫法不誤報");
 }
 {
   const r = runCheckup("- 套件管理用 npm\r\n- 套件管理用 npm\r\n");
-  check("CRLF：行號與重複判斷正常、原文不帶 \\r", r.duplicates.length === 1 && !r.noReason[0].text.endsWith("\r"));
+  check("CRLF：行號與重複判斷正常、原文不帶 \\r", r.duplicates.length === 1 && !r.duplicates[0].text.endsWith("\r"));
 }
 {
-  const body = Array.from({ length: 35 }, (_, i) => `第 ${i + 1} 行\n`).join("\n");
-  const r = runCheckup(`## 有空行\n${body}`);
-  check("段落長度不計空行（35 行文字＋空行不命中）", r.longSections.length === 0);
   const withCode = "## 含程式碼\n```\n" + Array.from({ length: 41 }, () => "x").join("\n") + "\n## 註解\n```\n";
   const rc = runCheckup(withCode);
-  check("程式碼區塊內的 ## 不算標題；程式碼行算進段落長度", rc.longSections.length === 1 && rc.longSections[0].title === "## 含程式碼");
+  check("程式碼區塊內的 ## 不算段落標題；程式碼行算進段落", rc.sections.length === 1 && rc.sections[0].title === "## 含程式碼" && rc.sections[0].lines === 44);
 }
 
 {
-  const r = runCheckup("## 不要直接改 main\n\n**為什麼：** 曾經蓋掉別人的 commit。\n\n- 開分支再改\n- 合併走 PR\n\n## 其他\n\n- 用 npm\n");
+  const r = runCheckup("## 不要直接改 main\n\n**為什麼：** 曾經蓋掉別人的 commit。\n\n- 開分支再改\n- 合併走 PR\n\n## 其他\n\n- 一律用 npm\n");
   check("段落裡有寫理由，底下的清單項目不算沒理由；別的段落照查", lines(r.noReason).join() === "10");
 }
 {
@@ -175,7 +183,7 @@ console.log("▸ 審查修正（agyrev 第 4 段）");
   check("hook：小寫 important 不觸發；before（不分大小寫）照常觸發", lines(r.hook).join() === "2");
 }
 {
-  const r = runCheckup("## 為什麼要用 npm\n\n- 用 npm\n");
+  const r = runCheckup("## 為什麼要用 npm\n\n- 一律用 npm\n");
   check("標題裡的理由詞不豁免整段清單", lines(r.noReason).join() === "3");
 }
 {
@@ -189,6 +197,43 @@ console.log("▸ 審查修正（agyrev 第 4 段）");
 {
   const r = runCheckup("- `any`：禁止使用\n- CI/CD：所有 PR 必須通過檢查\n- `npm test`：跑測試\n");
   check("冒號後有禁令詞的項目不當速查略過", lines(r.noReason).join() === "1,2");
+}
+
+console.log("▸ v2：只查指令句、可複製的解法");
+{
+  const r = runCheckup("- 後端：PHP 8.3, Laravel 11, Sanctum\n- 資料庫：MySQL（主庫）\n");
+  check("B1 技術棧事實清單不報沒理由", r.noReason.length === 0);
+}
+{
+  const r = runCheckup("1. **`app/Enums/AuditAction.php`** — 若 action 尚未存在，新增對應 enum 值\n2. **Controller** — 在操作成功後呼叫\n");
+  check("B2 操作步驟不報沒理由", r.noReason.length === 0);
+}
+{
+  const r = runCheckup("## Git 規範\n\n- **禁止**在 commit 訊息中添加 `Co-Authored-By` 屬性\n- PR 目標分支為 `develop`\n");
+  check("B3 禁令句沒理由會報；事實句不報", lines(r.noReason).join() === "3");
+  const hk = r.hook.find((x) => x.line === 3);
+  check("B3 禁止＋commit 訊息 → hook 候選", Boolean(hk));
+  check("B3 hook 範例是 commit-msg 且含 Co-Authored-By", hk && hk.kind === "commit-msg" && hk.fix.includes("Co-Authored-By") && hk.fix.includes("commit-msg"));
+}
+{
+  const r = runCheckup("- 修改 Worker 端程式碼後須執行 `docker compose restart worker`（`queue:restart` 不足以重載程式碼）\n");
+  check("B4 括號補充說明算理由", r.noReason.length === 0);
+  const short = runCheckup("- 須執行 `make`（必要）\n");
+  check("B4 括號內不到 4 字不算理由", short.noReason.length === 1);
+}
+{
+  const r = runCheckup("- commit 前一定要跑 `npm test`\n");
+  check("B5 hook 範例是 pre-commit 且含 npm test", r.hook[0]?.kind === "pre-commit" && r.hook[0].fix.includes("npm test"));
+  const push = runCheckup("- push 前一定要跑 `npm run lint`\n");
+  check("B5 push 前 → pre-push", push.hook[0]?.kind === "pre-push" && push.hook[0].fix.includes("npm run lint"));
+}
+{
+  const r = runCheckup("- 用繁體中文回答\n- x\n- 用繁體中文回答\n");
+  check("B7 重複給「保留第 N 行，刪掉第 M 行」", r.duplicates[0].fix === "保留第 1 行，刪掉第 3 行");
+}
+{
+  const r = runCheckup("- 寫乾淨易讀的程式碼\n- 盡量寫測試\n- Follow best practices\n");
+  check("太籠統每筆都有改寫方向", r.vague.length === 3 && r.vague.every((x) => typeof x.direction === "string" && x.direction.length > 0));
 }
 
 console.log("▸ 給畫面用的欄位");
@@ -220,6 +265,19 @@ console.log("▸ 空白輸入與規模");
 {
   const r = runCheckup("中文ab");
   check("token 估計：CJK 每字 1、其他每 4 字 1（無條件進位）", r.stats.tokens === 3);
+}
+
+console.log("▸ 深度健檢 prompt v2");
+{
+  const text = "## 大段\n" + Array.from({ length: 60 }, (_, i) => `- 說明第 ${i + 1} 條`).join("\n") + "\n## Git\n- commit 前一定要跑 `npm test`\n- 寫乾淨的程式碼\n";
+  const p = buildDeepPrompt(text);
+  check("B8 兩階段：先提案、等我確認再給完整檔", p.includes("等我確認") && p.includes("完整"));
+  check("B8 未確認處標 待確認", p.includes("<!-- 待確認 -->"));
+  check("B8 要求找前後矛盾", p.includes("矛盾"));
+  check("B8 每段判斷常駐／按需載入／skill", ["常駐", "按需載入", "skill"].every((w) => p.includes(w)));
+  check("B8 護欄：地圖型事實不要隨便刪", p.includes("不要隨便建議刪除"));
+  check("B8 指出已由 CI 或工具設定擋住的規則", p.includes("CI"));
+  check("B8 帶入靜態線索：段落排行與 hook、太籠統行號", p.includes("## 大段") && p.includes("L63") && p.includes("L64"));
 }
 
 console.log("▸ 深度健檢 prompt");

@@ -101,7 +101,7 @@
           <div class="actions">
             <button id="checkup-copy" type="button" class="button">複製深度健檢 prompt</button>
           </div>
-          <p class="hint">這頁只做看得出來的檢查（籠統用語、強調詞、重複、長度…）。「拿掉這一行會不會做錯」這種判斷，複製 prompt 貼到你自己的 AI 做。</p>
+          <p class="hint">這頁只做看得出來的檢查（籠統用語、強調詞、重複、每段載入成本…）。前後矛盾、哪些段落該常駐、「拿掉這一行會不會做錯」這類判斷，複製 prompt 貼到你自己的 AI 做。</p>
           <p id="checkup-copy-status" class="hint" aria-live="polite"></p>
           <textarea id="checkup-prompt" class="mono sample-input" rows="6" readonly hidden aria-label="深度健檢 prompt"></textarea>
         </section>
@@ -109,6 +109,11 @@
         <section class="bench" aria-labelledby="checkup-results-heading">
           <h2 id="checkup-results-heading">健檢結果</h2>
           <p id="checkup-summary" class="summary" aria-live="polite"></p>
+          <div id="checkup-next" class="checkup-next" hidden>
+            <button id="checkup-copy-main" type="button" class="button">下一步：複製深度健檢 prompt</button>
+            <p class="hint">貼給你平常用的 AI：它會抓出前後矛盾、規劃哪些段落常駐或按需載入、建議改成 hook 的規則，等你確認後再給改好的完整規則檔。</p>
+            <p id="checkup-copy-main-status" class="hint" aria-live="polite"></p>
+          </div>
           <div id="checkup-results" class="results"></div>
         </section>
       </div>

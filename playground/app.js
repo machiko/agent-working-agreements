@@ -176,12 +176,15 @@ function bindCheckup() {
   $("checkup-input").addEventListener("input", (e) => {
     checkupText = e.target.value;
     clearTimeout(checkupTimer);
-    checkupTimer = setTimeout(() => renderCheckup($("checkup-results"), $("checkup-summary"), checkupText), RENDER_DELAY_MS);
+    checkupTimer = setTimeout(() => renderCheckup($("checkup-results"), $("checkup-summary"), checkupText, $("checkup-next")), RENDER_DELAY_MS);
   });
   $("checkup-copy").addEventListener("click", async () => {
     $("checkup-copy-status").textContent = await copyDeepPrompt(checkupText, $("checkup-prompt"));
   });
-  renderCheckup($("checkup-results"), $("checkup-summary"), checkupText);
+  $("checkup-copy-main").addEventListener("click", async () => {
+    $("checkup-copy-main-status").textContent = await copyDeepPrompt(checkupText, $("checkup-prompt"));
+  });
+  renderCheckup($("checkup-results"), $("checkup-summary"), checkupText, $("checkup-next"));
 }
 
 function bindControls() {
