@@ -20,15 +20,16 @@ const REASON_RE = /因為|為什麼|避免|以免|否則|不然|曾|事故|\bbec
 const LIST_ITEM_RE = /^(\s*)(?:[-*+]|\d+[.)])\s+/;
 const HEADING_RE = /^(#{1,6})\s+\S/;
 const FENCE_RE = /^\s*(`{3,}|~{3,})/;
-// 「- `npm test`：跑測試」「- docs/a.md：說明」「- [架構](docs/a.md)」這類速查或連結清單，不是規則
-const REFERENCE_ITEM_RE = /^(?:`[^`]+`|\[[^\]]+\]\([^)]*\)|[\w.-]*\/[\w./-]*|[\w-]+\.[a-z]{1,5})\s*(?:[:：—–]|$)/i;
-// 冒號後面是禁令或要求的，是規則不是速查（例：「- `any`：禁止使用」）
-// 也是「可能沒寫理由」的檢查範圍：只查要求或禁令，事實清單與操作步驟不查
-const DIRECTIVE_RE = /禁止|不要|不可|不得|須|一律|一定要|務必|絕不|只能|請勿|\b(?:never|must|always|don't|do not|should)\b/i;
-// 括號裡 4 個字以上的補充說明算理由，例如「（`queue:restart` 不足以重載程式碼）」
-const PAREN_REASON_RE = /[（(][^（）()]{4,}[）)]/;
-// 「禁止在 commit 訊息加…」「不要直接 push」這類，也適合改成 git hook
-const HOOK_PROHIBIT_RE = /禁止|不要|不得/;
+// 「可能沒寫理由」只查要求或禁令；事實清單、速查、操作步驟不查。「無須／不須／毋須」不是要求
+const DIRECTIVE_RE = /禁止|不要|不可|不得|(?<![無不毋])須|一律|一定要|務必|絕不|只能|請勿|\b(?:never|must|always|don't|do not|should)\b/i;
+// 括號裡 4 個字以上的補充說明算理由，例如「（`queue:restart` 不足以重載程式碼）」；反引號內與連結網址的括號不算
+const PAREN_RE = /[（(]([^（）()]*)[）)]/g;
+const PAREN_REASON_MIN = 4;
+const MD_LINK_RE = /\[[^\]]*\]\([^)]*\)/g;
+// 「禁止在 commit 訊息加 `X`」「不要 push `X`」這類也適合改成 hook；「不要忘記」是提醒不是禁令
+const HOOK_PROHIBIT_RE = /禁止|不要(?!忘)|不得/;
+// 禁令：反引號裡是「不准做的事」，絕不能當成要跑的指令
+const PROHIBIT_RE = /禁止|不要(?!忘)|不可|不得|請勿|絕不|絕對不|\b(?:never|don't|do not)\b/i;
 const HOOK_GIT_RE = /\b(?:commit|push)\b/i;
 const COMMIT_MSG_RE = /commit\s*訊息|commit message/i;
 const PUSH_RE = /\bpush/i;
@@ -118,17 +119,20 @@ function findHookCandidates(rows) {
     .filter((row) => {
       const masked = maskQuoted(row.text);
       const trigger = HOOK_TRIGGER_RE.test(masked) || HOOK_TIMING_EN_RE.test(masked);
-      const prohibitGit = HOOK_PROHIBIT_RE.test(masked) && HOOK_GIT_RE.test(masked);
+      // 「不要替使用者 commit」這類協作規則不是 hook：要有反引號裡的對象，或明講 commit 訊息
+      const prohibitGit =
+        HOOK_PROHIBIT_RE.test(masked) && HOOK_GIT_RE.test(row.text) && (INLINE_CODE_RE.test(row.text) || COMMIT_MSG_RE.test(masked));
       return prohibitGit || (trigger && (INLINE_CODE_RE.test(row.text) || HOOK_ACTION_RE.test(masked)));
     })
     .map((row) => {
       const kind = hookKind(maskQuoted(row.text));
-      return { ...hit(row), kind, fix: hookFix(kind, firstInlineCode(row.text)) };
+      return { ...hit(row), kind, ...hookFix(kind, firstInlineCode(row.text)) };
     });
 }
 
 function hookKind(masked) {
   if (COMMIT_MSG_RE.test(masked)) return "commit-msg";
+  if (PROHIBIT_RE.test(masked)) return "block";
   if (PUSH_RE.test(masked)) return "pre-push";
   if (COMMIT_RE.test(masked)) return "pre-commit";
   return "claude-code";
@@ -141,29 +145,47 @@ function firstInlineCode(line) {
 
 const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
 
-/** 依 hook 種類產生可複製的範例；指令或比對字串取自該行第一段反引號 */
+const gitHook = (kind, lines) =>
+  ["#!/bin/sh", `# 存成 .git/hooks/${kind}，再執行 chmod +x .git/hooks/${kind}`, ...lines].join("\n");
+
+const claudeSettings = (event, entry) => JSON.stringify({ hooks: { [event]: [entry] } }, null, 2);
+
+/**
+ * 依 hook 種類產生可複製的範例。fix 是可以直接存檔或貼上的內容（JSON 不能夾註解），說明放 fixNote。
+ * 指令或比對字串取自該行第一段反引號；禁令的反引號內容只拿來比對，絕不當指令執行。
+ * @returns {{ fix: string, fixNote?: string }}
+ */
 function hookFix(kind, code) {
   if (kind === "commit-msg") {
     const word = code || "要擋的字";
-    return [
-      "#!/bin/sh",
-      "# 存成 .git/hooks/commit-msg，再執行 chmod +x .git/hooks/commit-msg",
-      `if grep -qiF ${shellQuote(word)} "$1"; then`,
-      `  echo ${shellQuote(`commit 訊息不能含 ${word}`)} >&2`,
-      "  exit 1",
-      "fi",
-    ].join("\n");
+    return {
+      fix: gitHook(kind, [
+        `if grep -qiF -- ${shellQuote(word)} "$1"; then`,
+        `  echo ${shellQuote(`commit 訊息不能含 ${word}`)} >&2`,
+        "  exit 1",
+        "fi",
+      ]),
+    };
   }
   if (kind === "pre-commit" || kind === "pre-push") {
-    const cmd = code || "你的檢查指令";
-    return ["#!/bin/sh", `# 存成 .git/hooks/${kind}，再執行 chmod +x .git/hooks/${kind}`, `${cmd} || exit 1`].join("\n");
+    return { fix: gitHook(kind, [`${code || "你的檢查指令"} || exit 1`]) };
   }
-  const cmd = code || "你的檢查指令";
-  const settings = { hooks: { Stop: [{ hooks: [{ type: "command", command: `${cmd} >&2 || exit 2` }] }] } };
-  return [
-    "# Claude Code hook：加進 .claude/settings.json，AI 每次要結束回合前會跑；失敗（exit 2）時錯誤訊息會交回給 AI 繼續修",
-    JSON.stringify(settings, null, 2),
-  ].join("\n");
+  if (kind === "block") {
+    // 沒有空白的（例如分支名 `main`）不像指令，拿來比對會誤擋，不給範例
+    if (!/\s/.test(code)) {
+      return { fix: "", fixNote: "這是禁令，可以用 Claude Code 的 PreToolUse hook 在 AI 執行指令前比對、擋下；要比對什麼字串，依你的情況決定。" };
+    }
+    const command = `grep -qF -- ${shellQuote(code)} && { echo ${shellQuote(`已擋下：${code}`)} >&2; exit 2; }; exit 0`;
+    return {
+      fix: claudeSettings("PreToolUse", { matcher: "Bash", hooks: [{ type: "command", command }] }),
+      fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要執行指令前會跑，指令裡含這段字就擋下（exit 2）。只擋 AI，不擋你自己在終端機打的指令。",
+    };
+  }
+  const command = `{ ${code || "你的檢查指令"}; } >&2 || exit 2`;
+  return {
+    fix: claudeSettings("Stop", { hooks: [{ type: "command", command }] }),
+    fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要結束回合前會跑；失敗時（exit 2）錯誤訊息會交回給 AI 繼續修，一直修不好時可以手動中斷。",
+  };
 }
 
 /** 每一行屬於第幾個標題段落（第一個標題之前算 0） */
@@ -201,9 +223,14 @@ function findNoReason(rows) {
       block += `\n${next.text}`;
       prev = next;
     }
-    if (!REASON_RE.test(block) && !PAREN_REASON_RE.test(block)) result.push(hit(row));
+    if (!REASON_RE.test(block) && !hasParenReason(block)) result.push(hit(row));
   }
   return result;
+}
+
+function hasParenReason(block) {
+  const cleaned = maskQuoted(block.replace(MD_LINK_RE, ""));
+  return [...cleaned.matchAll(PAREN_RE)].some((m) => m[1].replace(/\s/g, "").length >= PAREN_REASON_MIN);
 }
 
 const SECTION_LEVEL = 2;

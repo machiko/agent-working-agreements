@@ -9,6 +9,7 @@ const HOOK_LABELS = Object.freeze({
   "pre-commit": "pre-commit hook 範例",
   "pre-push": "pre-push hook 範例",
   "claude-code": "Claude Code hook 範例",
+  block: "Claude Code 攔截範例",
 });
 const pct = (share) => `${Math.round(share * 100)}%`;
 
@@ -40,7 +41,7 @@ const ITEMS = Object.freeze([
   {
     title: "可以改成 hook",
     advice: "一次都不能漏的事，寫在文字裡只是建議。改成 hook，沒過就擋下來；擋住之後，規則檔裡這行可以縮短或刪掉。展開看範例，指令照你的專案調整。",
-    rows: (r) => r.hook.map((x) => ({ line: x.line, text: x.text, fix: x.fix, fixLabel: HOOK_LABELS[x.kind] })),
+    rows: (r) => r.hook.map((x) => ({ line: x.line, text: x.text, fix: x.fix, fixNote: x.fixNote, fixLabel: HOOK_LABELS[x.kind] })),
   },
   {
     title: "可能沒寫理由",
@@ -49,7 +50,7 @@ const ITEMS = Object.freeze([
   },
   {
     title: "每段載入成本",
-    advice: "每一段每次開工都會讀進去。佔比高的段落，確認是不是每次都需要；只跟特定模組有關的可以按需載入，流程可以做成 skill。要怎麼拆，交給下面的深度健檢 prompt 判斷。",
+    advice: "每一段每次開工都會讀進去。佔比高的段落，確認是不是每次都需要；只跟特定模組有關的可以按需載入，流程可以做成 skill。要怎麼拆，交給上方的深度健檢 prompt 判斷。",
     rows: (r) =>
       r.sections.map((x) => ({
         line: x.line,
@@ -59,7 +60,7 @@ const ITEMS = Object.freeze([
       })),
     // 排行本身不是問題，只有標了「佔比高」才用警示色
     isWarning: (r) => r.sections.some((x) => x.heavy),
-    passText: () => "沒有找到 ## 段落標題",
+    passText: () => "沒有找到段落標題",
   },
   {
     title: "重複",
@@ -87,7 +88,14 @@ function fixBlock(row) {
   const pre = h("pre", { class: "checkup-fix-code mono" }, row.fix);
   const button = h("button", { type: "button", class: "button button-ghost checkup-fix-copy" }, "複製");
   button.addEventListener("click", () => copyFix(button, pre));
-  return h("details", { class: "checkup-detail checkup-fix" }, h("summary", {}, row.fixLabel || "範例"), pre, button);
+  return h(
+    "details",
+    { class: "checkup-detail checkup-fix" },
+    h("summary", {}, row.fixLabel || "範例"),
+    row.fixNote ? h("p", { class: "checkup-fix-note" }, row.fixNote) : null,
+    pre,
+    button,
+  );
 }
 
 function hitRow(row) {
@@ -99,6 +107,7 @@ function hitRow(row) {
     row.note ? h("span", { class: "checkup-note" }, row.note) : null,
     row.detail ? h("p", { class: "checkup-detail" }, row.detail) : null,
     row.fix ? fixBlock(row) : null,
+    !row.fix && row.fixNote ? h("p", { class: "checkup-detail" }, row.fixNote) : null,
   );
 }
 

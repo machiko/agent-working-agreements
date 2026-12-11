@@ -236,6 +236,42 @@ console.log("▸ v2：只查指令句、可複製的解法");
   check("太籠統每筆都有改寫方向", r.vague.length === 3 && r.vague.every((x) => typeof x.direction === "string" && x.direction.length > 0));
 }
 
+console.log("▸ v2 審查修正（agyrev 第 1 輪）");
+{
+  const r = runCheckup("- 禁止執行 `git push --force`\n");
+  const hk = r.hook[0];
+  check("禁令句的指令不會被塞進 hook 執行", hk && hk.kind === "block" && !hk.fix.includes("--force ||") && !hk.fix.includes("--force >&2"));
+  check("禁令句給 PreToolUse 攔截範例，fix 是合法 JSON", hk && (() => { try { const j = JSON.parse(hk.fix); return j.hooks.PreToolUse[0].matcher === "Bash" && j.hooks.PreToolUse[0].hooks[0].command.includes("exit 2"); } catch { return false; } })());
+  const branch = runCheckup("- 不要直接 push `main`\n");
+  check("禁令對象不像指令（沒有空白）時不給範例", branch.hook[0]?.kind === "block" && !branch.hook[0].fix);
+  const forgot = runCheckup("- 不要忘記：commit 前一定要跑 `npm test`\n");
+  check("「不要忘記」不算禁令，照樣給 pre-commit", forgot.hook[0]?.kind === "pre-commit" && forgot.hook[0].fix.includes("npm test || exit 1"));
+}
+{
+  const r = runCheckup("- 每次改完一定要跑 `npm run lint && npm test`\n");
+  const hk = r.hook[0];
+  const json = (() => { try { return JSON.parse(hk.fix); } catch { return null; } })();
+  check("其他時機給 Claude Code Stop hook，fix 是可直接貼的 JSON", hk?.kind === "claude-code" && json?.hooks.Stop[0].hooks[0].command === "{ npm run lint && npm test; } >&2 || exit 2");
+  check("說明放在 fixNote，不混進 fix", typeof hk?.fixNote === "string" && hk.fixNote.length > 0 && !hk.fix.includes("#"));
+}
+{
+  const r = runCheckup("- 禁止在 commit 訊息寫 `--no-verify`\n");
+  check("commit-msg 的 grep 加 --，- 開頭的字串不會被當選項", r.hook[0]?.fix.includes("grep -qiF -- '--no-verify'"));
+  const q = runCheckup("- 禁止在 commit 訊息寫 `it's`\n");
+  check("單引號會跳脫", q.hook[0]?.fix.includes(`'it'\\''s'`));
+  const none = runCheckup("- commit 前一定要跑測試\n");
+  check("沒有反引號時用佔位字", none.hook[0]?.fix.includes("你的檢查指令 || exit 1"));
+}
+{
+  const r = runCheckup("- 不要替使用者 commit\n- 改完先不要 commit，等我確認\n");
+  check("協作類禁令（沒有反引號、不是 commit 訊息）不當 hook", r.hook.length === 0);
+}
+{
+  const r = runCheckup("- 禁止呼叫 `eval(userInput)`\n- 必須先看 [規範](docs/security.md)\n- 開發環境無須設定 SSL\n");
+  check("反引號裡的函式括號、Markdown 連結不算理由", lines(r.noReason).join() === "1,2");
+  check("「無須」不算要求句", !lines(r.noReason).includes(3));
+}
+
 console.log("▸ 給畫面用的欄位");
 {
   const r = runCheckup("- 寫乾淨的程式碼\n- 寫乾淨的程式碼\n- IMPORTANT a\n- IMPORTANT b\n- IMPORTANT c\n");
