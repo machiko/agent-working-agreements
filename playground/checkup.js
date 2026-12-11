@@ -1,6 +1,8 @@
 // checkup.js — 規則檔健檢：只用確定性規則檢查 CLAUDE.md／AGENTS.md 這類規則檔。
 // 純函式、不碰 DOM、不連網。判斷依據是 rules/writing/lean-instructions.md；
 // 語意判斷（這條拿掉會不會做錯）不在這裡做，交給 buildDeepPrompt 產生的 prompt。
+// 檢查規則不分介面語言（中英文用詞都認）；只有產出的建議文字依 lang 取字典。
+import { DEFAULT_LANG, t, tLines } from "./i18n.js";
 
 const VAGUE_ZH = ["盡量", "儘量", "盡可能", "儘可能", "適當", "視情況", "多加注意", "乾淨", "易讀", "注意安全", "好的程式碼"];
 const VAGUE_EN = ["clean code", "best practices?", "properly", "appropriate(?:ly)?", "try to", "as needed", "readable", "be careful"];
@@ -43,11 +45,11 @@ const PROMPT_TOP_SECTIONS = 5;
 
 // 太籠統：依命中詞給改寫方向（方向，不是可直接貼回的句子）
 const VAGUE_DIRECTIONS = Object.freeze([
-  { re: /盡量|儘量|盡可能|儘可能|try to/i, text: "寫成一定要做的條件，或寫出什麼情況可以不做" },
-  { re: /適當|視情況|as needed|appropriate|properly/i, text: "寫出判斷條件：什麼情況要做、什麼情況不用" },
-  { re: /多加注意|注意安全|be careful/i, text: "寫出具體動作，例如「SQL 一律用參數化查詢」" },
-  { re: /乾淨|易讀|好的程式碼|clean code|readable/i, text: "換成檢查得到的標準（命名規則、函式長度上限），能交給 lint 的就交給 lint" },
-  { re: /best practices?/i, text: "寫出你指的是哪幾條做法" },
+  { re: /盡量|儘量|盡可能|儘可能|try to/i, key: "vague.dir.tryTo" },
+  { re: /適當|視情況|as needed|appropriate|properly/i, key: "vague.dir.conditional" },
+  { re: /多加注意|注意安全|be careful/i, key: "vague.dir.careful" },
+  { re: /乾淨|易讀|好的程式碼|clean code|readable/i, key: "vague.dir.clean" },
+  { re: /best practices?/i, key: "vague.dir.bestPractice" },
 ]);
 const YAML_KEY_RE = /^[\w-]+\s*:/;
 const CHECKBOX_RE = /^\[[ xX]\]\s/;
@@ -93,7 +95,7 @@ function estimateTokens(text) {
 
 const hit = (row) => ({ line: row.line, text: row.text });
 
-function findVague(rows) {
+function findVague(rows, lang) {
   return rows
     .map((row) => {
       const masked = maskQuoted(row.text);
@@ -101,14 +103,14 @@ function findVague(rows) {
         ...VAGUE_ZH.filter((word) => masked.includes(word)),
         ...[...masked.matchAll(VAGUE_EN_RE_ALL)].map((m) => m[0]),
       ];
-      return { ...hit(row), matched, direction: vagueDirection(matched) };
+      return { ...hit(row), matched, direction: vagueDirection(matched, lang) };
     })
     .filter((x) => x.matched.length > 0);
 }
 
-function vagueDirection(matched) {
-  const texts = VAGUE_DIRECTIONS.filter((d) => matched.some((w) => d.re.test(w))).map((d) => d.text);
-  return [...new Set(texts)].join("；");
+function vagueDirection(matched, lang) {
+  const keys = VAGUE_DIRECTIONS.filter((d) => matched.some((w) => d.re.test(w))).map((d) => d.key);
+  return [...new Set(keys)].map((key) => t(lang, key)).join(t(lang, "vague.sep"));
 }
 
 function findEmphasis(rows) {
@@ -118,7 +120,7 @@ function findEmphasis(rows) {
   return { count: hits.length, hits, flagged: hits.length > EMPHASIS_LIMIT };
 }
 
-function findHookCandidates(rows) {
+function findHookCandidates(rows, lang) {
   return rows
     .filter((row) => {
       const masked = maskQuoted(row.text);
@@ -130,7 +132,7 @@ function findHookCandidates(rows) {
     })
     .map((row) => {
       const kind = hookKind(row.text);
-      return { ...hit(row), kind, ...hookFix(kind, firstInlineCode(row.text)) };
+      return { ...hit(row), kind, ...hookFix(kind, firstInlineCode(row.text), lang) };
     });
 }
 
@@ -164,8 +166,7 @@ function firstInlineCode(line) {
 
 const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
 
-const gitHook = (kind, lines) =>
-  ["#!/bin/sh", `# 存成 .git/hooks/${kind}，再執行 chmod +x .git/hooks/${kind}`, ...lines].join("\n");
+const gitHook = (kind, lines, lang) => ["#!/bin/sh", t(lang, "hook.gitComment", { kind }), ...lines].join("\n");
 
 const claudeSettings = (event, entry) => JSON.stringify({ hooks: { [event]: [entry] } }, null, 2);
 
@@ -174,36 +175,36 @@ const claudeSettings = (event, entry) => JSON.stringify({ hooks: { [event]: [ent
  * 指令或比對字串取自該行第一段反引號；禁令的反引號內容只拿來比對，絕不當指令執行。
  * @returns {{ fix: string, fixNote?: string }}
  */
-function hookFix(kind, code) {
+function hookFix(kind, code, lang) {
   if (kind === "commit-msg") {
-    const word = code || "要擋的字";
+    const word = code || t(lang, "hook.wordPlaceholder");
     return {
       fix: gitHook(kind, [
         `if grep -qiF -- ${shellQuote(word)} "$1"; then`,
-        `  echo ${shellQuote(`commit 訊息不能含 ${word}`)} >&2`,
+        `  echo ${shellQuote(t(lang, "hook.commitMsgError", { word }))} >&2`,
         "  exit 1",
         "fi",
-      ]),
+      ], lang),
     };
   }
   if (kind === "pre-commit" || kind === "pre-push") {
-    return { fix: gitHook(kind, [`${code || "你的檢查指令"} || exit 1`]) };
+    return { fix: gitHook(kind, [`${code || t(lang, "hook.checkPlaceholder")} || exit 1`], lang) };
   }
   if (kind === "block") {
     // 沒有空白的（例如分支名 `main`）不像指令，拿來比對會誤擋，不給範例
     if (!/\s/.test(code)) {
-      return { fix: "", fixNote: "這是禁令，可以用 Claude Code 的 PreToolUse hook 在 AI 執行指令前比對、擋下；要比對什麼字串，依你的情況決定。" };
+      return { fix: "", fixNote: t(lang, "hook.blockNoPattern") };
     }
-    const command = `grep -qF -- ${shellQuote(code)} && { echo ${shellQuote(`已擋下：${code}`)} >&2; exit 2; }; exit 0`;
+    const command = `grep -qF -- ${shellQuote(code)} && { echo ${shellQuote(t(lang, "hook.blocked", { code }))} >&2; exit 2; }; exit 0`;
     return {
       fix: claudeSettings("PreToolUse", { matcher: "Bash", hooks: [{ type: "command", command }] }),
-      fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要執行指令前會跑，指令裡含這段字就擋下（exit 2）。只擋 AI，不擋你自己在終端機打的指令。這是純字串比對，指令裡只是提到（例如 echo 或 commit 訊息）也會擋。",
+      fixNote: t(lang, "hook.blockNote"),
     };
   }
-  const command = `{ ${code || "你的檢查指令"}; } >&2 || exit 2`;
+  const command = `{ ${code || t(lang, "hook.checkPlaceholder")}; } >&2 || exit 2`;
   return {
     fix: claudeSettings("Stop", { hooks: [{ type: "command", command }] }),
-    fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要結束回合前會跑；失敗時（exit 2）錯誤訊息會交回給 AI 繼續修，一直修不好時可以手動中斷。",
+    fixNote: t(lang, "hook.stopNote"),
   };
 }
 
@@ -291,7 +292,7 @@ function findSections(rows, totalTokens) {
 export const normalize = (text) => text.replace(LIST_ITEM_RE, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /** 正規化後相同、而且有實際文字（不是只有符號或數字）的行 */
-function findDuplicates(rows) {
+function findDuplicates(rows, lang) {
   const seen = new Map();
   for (const row of rows) {
     if (BOLD_LABEL_RE.test(row.text.trim())) continue;
@@ -303,14 +304,15 @@ function findDuplicates(rows) {
     .filter((group) => group.length > 1)
     .map((group) => {
       const lines = group.map((r) => r.line);
-      return { text: group[0].text.trim(), lines, fix: `保留第 ${lines[0]} 行，刪掉第 ${lines.slice(1).join("、")} 行` };
+      return { text: group[0].text.trim(), lines, fix: t(lang, "dup.fix", { keep: lines[0], drop: lines.slice(1).join(t(lang, "list.sep")) }) };
     });
 }
 
 /**
  * @param {string} text 規則檔全文
+ * @param {string} [lang] 建議文字的語言，預設繁體中文
  */
-export function runCheckup(text) {
+export function runCheckup(text, lang = DEFAULT_LANG) {
   const texts = text.split(/\r?\n/);
   const nonProse = markNonProse(texts);
   const all = texts.map((t, index) => ({ line: index + 1, index, text: t, nonProse: nonProse[index] }));
@@ -318,12 +320,12 @@ export function runCheckup(text) {
   const nonEmpty = all.filter((row) => row.text.trim());
   const tokens = estimateTokens(text);
   const findings = {
-    vague: findVague(prose),
+    vague: findVague(prose, lang),
     emphasis: findEmphasis(prose),
-    hook: findHookCandidates(prose),
+    hook: findHookCandidates(prose, lang),
     noReason: findNoReason(prose),
     sections: findSections(all, tokens),
-    duplicates: findDuplicates(prose.filter((row) => row.text.trim())),
+    duplicates: findDuplicates(prose.filter((row) => row.text.trim()), lang),
   };
   return {
     empty: nonEmpty.length === 0,
@@ -350,18 +352,18 @@ function countFlaggedLines(f) {
 }
 
 /** 網頁算好的線索，請 AI 優先看 */
-function staticClues(result) {
+function staticClues(result, lang) {
   const pct = (share) => `${Math.round(share * 100)}%`;
   const sections = result.sections
     .slice(0, PROMPT_TOP_SECTIONS)
-    .map((sec) => `  - L${sec.line} ${sec.title}：約 ${sec.tokens} tokens（${pct(sec.share)}）`);
-  const lineList = (hits) => (hits.length ? hits.map((x) => `L${x.line}`).join("、") : "無");
+    .map((sec) => t(lang, "clue.section", { line: sec.line, title: sec.title, tokens: sec.tokens, pct: pct(sec.share) }));
+  const lineList = (hits) => (hits.length ? hits.map((x) => `L${x.line}`).join(t(lang, "list.sep")) : t(lang, "clue.none"));
   return [
-    "網頁靜態檢查的線索（請優先看，但以你的判斷為準）：",
-    `- 全檔約 ${result.stats.tokens} tokens，每次開工都會讀進去。`,
-    ...(sections.length ? ["- 段落載入成本排行：", ...sections] : []),
-    `- 可能可以改成 hook 的行：${lineList(result.hook)}`,
-    `- 太籠統的行：${lineList(result.vague)}`,
+    t(lang, "clue.head"),
+    t(lang, "clue.tokens", { tokens: result.stats.tokens }),
+    ...(sections.length ? [t(lang, "clue.sections"), ...sections] : []),
+    t(lang, "clue.hook", { lines: lineList(result.hook) }),
+    t(lang, "clue.vague", { lines: lineList(result.vague) }),
   ];
 }
 
@@ -369,34 +371,19 @@ function staticClues(result) {
  * 產生「深度健檢」prompt：使用者貼回自己的 AI，由它做語意判斷。
  * 兩階段：先給診斷與提案，使用者確認後才輸出改好的完整檔。
  * @param {string} text 規則檔全文
+ * @param {string} [lang] prompt 的語言，預設繁體中文
  * @returns {string}
  */
-export function buildDeepPrompt(text) {
+export function buildDeepPrompt(text, lang = DEFAULT_LANG) {
   return [
-    "請幫我健檢下面這份 AI 規則檔（CLAUDE.md／AGENTS.md 這類每次開工都會載入的檔案）。",
+    ...tLines(lang, "prompt.intro"),
     "",
-    "分兩階段進行：",
-    "第一階段（這次回覆）：只給診斷與修改提案，不要輸出整份檔案。",
-    "第二階段：等我確認提案之後，再輸出修改後的完整規則檔；我沒確認的地方保留原文，並在旁邊標 <!-- 待確認 -->。",
+    ...staticClues(runCheckup(text, lang), lang),
     "",
-    ...staticClues(runCheckup(text)),
+    ...tLines(lang, "prompt.steps"),
     "",
-    "第一階段請依序給：",
-    "1. 前後矛盾或可能過時的描述：指出行號、引用原文，問我哪個才對，不要自己猜。",
-    "2. 每個段落的去留：判斷是「常駐」（每次開工都需要）、「按需載入」（只在改到特定檔案時需要，附建議的路徑範圍），還是流程、適合做成 skill。",
-    "   專案指令、架構、資料表這類「地圖型事實」不要隨便建議刪除，改成評估該常駐還是按需載入。",
-    "3. 一次都不能漏的事（例如 commit 前跑測試、commit 訊息不能含某些字），建議改成 hook，說明掛在哪個時機（pre-commit、commit-msg、pre-push 或 Claude Code hook），附可直接用的範例。",
-    "4. 已經由 CI 測試、lint 或工具設定擋住的規則，指出來；常駐規則只留防繞過的紅線。",
-    "5. 逐條判斷，每一條都問：「拿掉這一行，你會不會做錯？」結論只能是以下四種之一：",
-    "   - 保留：拿掉你就可能做錯。",
-    "   - 改寫：方向對但太籠統，附上具體、可檢查的寫法。",
-    "   - 建議刪除：說明為什麼拿掉也不會做錯。",
-    "   - 待你確認：你沒有把握的，標這個，不要替我決定刪除。",
-    "   沒有寫理由的規則，提醒我補上理由或當初踩過的坑。",
-    "   用表格輸出：行號、原文、結論、理由。最後一句總結：幾條保留、幾條改寫、幾條建議刪除、幾條待確認。",
-    "",
-    "----- 規則檔開始 -----",
+    t(lang, "prompt.begin"),
     text,
-    "----- 規則檔結束 -----",
+    t(lang, "prompt.end"),
   ].join("\n");
 }

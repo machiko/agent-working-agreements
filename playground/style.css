@@ -66,6 +66,31 @@ code.mono { overflow-wrap: anywhere; }
 
 .kicker { margin: 0; color: var(--ink-soft); letter-spacing: 0.04em; }
 
+/* 刊頭第一行：左邊是 kicker，右邊是語言切換；窄螢幕時換行 */
+.masthead-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.lang-switch { display: flex; gap: var(--space-1); }
+
+.lang-option {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tight);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.lang-option:hover { border-color: var(--ink); color: var(--ink); }
+.lang-option[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+
 h1 {
   margin: var(--space-2) 0 var(--space-3);
   font-size: var(--text-hero);

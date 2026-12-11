@@ -43,7 +43,7 @@ Two lines in Claude Code:
 
 Then run `/agreements:setup` to get a rule set recommended for your project's stack. Cursor, Copilot, Windsurf, and AGENTS.md (Codex, Aider) install with one `curl` line; see the [full install guide](#-install-for-your-ai-agent).
 
-🧪 Want to check your own CLAUDE.md first? Paste it into the [rules checkup](https://machiko.github.io/agent-working-agreements/) to see what could be improved. No install, nothing is uploaded.
+🧪 Want to check your own CLAUDE.md first? Paste it into the [rules checkup](https://machiko.github.io/agent-working-agreements/?lang=en) to see what could be improved. No install, nothing is uploaded.
 
 ---
 
@@ -345,7 +345,7 @@ Scans Git staged changes, diffs, or a given commit to catch common high-risk cha
 scripts/audit.sh --install-hook
 ```
 
-### 🧪 Rules Checkup ([open online](https://machiko.github.io/agent-working-agreements/))
+### 🧪 Rules Checkup ([open online](https://machiko.github.io/agent-working-agreements/?lang=en))
 Paste your own `CLAUDE.md`, `AGENTS.md`, or `.cursorrules` and check it in the browser. Nothing is uploaded or written to the URL. The page is in Traditional Chinese.
 - **Visible issues**: vague sentences, too many emphasis words, rules that could become hooks (with copyable examples), rules that may lack a reason, duplicates, and how many tokens each section takes
 - **Issues that need judgment**: contradictions, which sections should always load or load on demand, and whether removing a line would cause mistakes. Copy the deep-checkup prompt the page builds and paste it into your own AI.

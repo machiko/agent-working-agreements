@@ -1,6 +1,7 @@
 // checkup-report.js — 把 buildReport() 的文字畫成 PNG 對照圖並下載。
 // 只畫傳進來的 report（全是數字與固定標籤），不接觸規則原文；純瀏覽器 canvas，不連網。
 import { h } from "./dom.js";
+import { DEFAULT_LANG, t } from "./i18n.js";
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -61,7 +62,7 @@ function drawTokensLine(ctx, report) {
 }
 
 /**
- * @param {{ title: string, tokensLine: string, pctText: string, rows: Array<{label: string, before: string, after: string}>, url: string }} report
+ * @param {{ title: string, tokensLine: string, pctText: string, rows: Array<{label: string, before: string, after: string}>, subtitle: string, footer: string }} report
  * @returns {HTMLCanvasElement | null} 瀏覽器不支援 canvas 2D 時回傳 null
  */
 export function drawReport(report) {
@@ -80,7 +81,7 @@ export function drawReport(report) {
 
   ctx.fillStyle = COLOR.soft;
   ctx.font = `26px ${FONT}`;
-  ctx.fillText("規則檔每次開工都會讀進去：前 → 後", PAD, PAD + 196);
+  ctx.fillText(report.subtitle, PAD, PAD + 196);
 
   ctx.strokeStyle = COLOR.line;
   ctx.lineWidth = 2;
@@ -93,28 +94,29 @@ export function drawReport(report) {
 
   ctx.fillStyle = COLOR.soft;
   ctx.font = `24px ${FONT}`;
-  ctx.fillText(`規則檔健檢 · ${report.url}`, PAD, HEIGHT - PAD + 16);
+  ctx.fillText(report.footer, PAD, HEIGHT - PAD + 16);
   return canvas;
 }
 
 /**
  * 畫好對照圖並下載。
+ * @param {string} [lang] 狀態文字的語言
  * @returns {Promise<string>} 給使用者看的狀態文字
  */
-export function downloadReport(report) {
+export function downloadReport(report, lang = DEFAULT_LANG) {
   const canvas = drawReport(report);
-  if (!canvas) return Promise.resolve("瀏覽器無法產生圖片，請換一個瀏覽器再試。");
+  if (!canvas) return Promise.resolve(t(lang, "report.failed"));
   return new Promise((resolve) => {
     canvas.toBlob((blob) => {
       if (!blob) {
-        resolve("瀏覽器無法產生圖片，請換一個瀏覽器再試。");
+        resolve(t(lang, "report.failed"));
         return;
       }
       const link = h("a", { href: URL.createObjectURL(blob), download: FILE_NAME });
       link.click();
       // 太快 revoke 會讓部分瀏覽器（例如 Safari）的下載中斷
       setTimeout(() => URL.revokeObjectURL(link.href), REVOKE_DELAY_MS);
-      resolve(`已下載 ${FILE_NAME}：圖上只有數字，沒有你的規則內容。`);
+      resolve(t(lang, "report.done", { file: FILE_NAME }));
     }, "image/png");
   });
 }
