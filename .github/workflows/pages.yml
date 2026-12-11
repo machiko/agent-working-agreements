@@ -7,6 +7,7 @@ on:
     paths:
       - "playground/**"
       - "tests/checkup.test.sh"
+      - "tests/checkup-compare.test.sh"
       - "tests/playground.test.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

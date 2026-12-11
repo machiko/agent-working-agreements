@@ -17,4 +17,5 @@ if [ -z "$missing" ]; then echo "  ✓ 所有 import 的檔案都存在"; else e
 if grep -q 'src="app.js"' "$html" && [ -f "$ROOT/playground/app.js" ]; then echo "  ✓ 頁面載入 app.js"; else echo "  ✗ 頁面沒有載入 app.js" >&2; rc=1; fi
 
 bash "$ROOT/tests/checkup.test.sh" || rc=1
+bash "$ROOT/tests/checkup-compare.test.sh" || rc=1
 exit "$rc"

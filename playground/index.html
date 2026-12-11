@@ -24,6 +24,7 @@
           <div class="editor-head">
             <h2 id="checkup-input-heading"><label for="checkup-input">你的規則檔</label></h2>
             <p class="hint">貼上 <code class="mono">CLAUDE.md</code>、<code class="mono">AGENTS.md</code>、<code class="mono">.cursorrules</code> 這類每次都會載入的檔案。內容只在你的瀏覽器裡檢查，不會上傳，也不會寫進網址。</p>
+            <button id="checkup-sample" type="button" class="button button-ghost">用範例試試</button>
           </div>
           <textarea id="checkup-input" class="mono sample-input" rows="16" spellcheck="false" placeholder="- 寫乾淨易讀的程式碼&#10;- 注意安全性&#10;- commit 前一定要跑 `npm test`"></textarea>
           <div class="actions">
@@ -43,6 +44,13 @@
             <p id="checkup-copy-main-status" class="hint" aria-live="polite"></p>
           </div>
           <div id="checkup-results" class="results"></div>
+          <details id="checkup-compare" class="checkup-compare" hidden>
+            <summary>改完再檢一次</summary>
+            <p class="hint">把 AI 改好的新版貼在下面，看 tokens 省了多少、哪些問題消失或新出現。新版一樣只在瀏覽器裡檢查。</p>
+            <label class="compare-label" for="checkup-after">AI 改好的新版</label>
+            <textarea id="checkup-after" class="mono sample-input" rows="10" spellcheck="false"></textarea>
+            <div id="checkup-compare-result" class="compare-result" aria-live="polite"></div>
+          </details>
         </section>
       </div>
     </section>
