@@ -41,7 +41,7 @@ check("沒有參數、瀏覽器 zh-TW → zh-Hant", resolveLang(null, ["zh-TW", 
 check("沒有參數、瀏覽器 ja → en", resolveLang("", ["ja"]) === "en");
 check("未知參數 fr 退回瀏覽器語言", resolveLang("fr", ["zh-HK"]) === "zh-Hant" && resolveLang("fr", ["de"]) === "en");
 check("瀏覽器語言清單空的 → 預設語言", resolveLang(null, []) === DEFAULT_LANG && DEFAULT_LANG === "zh-Hant");
-check("languages 空、但有 navigator.language 時用它", resolveLang(null, browserLanguages({ languages: [], language: "en-GB" }))[0] === "e");
+check("languages 空、但有 navigator.language 時用它", resolveLang(null, browserLanguages({ languages: [], language: "en-GB" })) === "en");
 check("languages 與 language 都沒有 → 預設語言", resolveLang(null, browserLanguages({})) === DEFAULT_LANG);
 
 console.log("▸ E5 字典一致");
