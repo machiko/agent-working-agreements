@@ -288,7 +288,7 @@ function findSections(rows, totalTokens) {
   return sized.map((sec, i) => ({ ...sec, heavy: i === 0 && sec.tokens >= HEAVY_MIN_TOKENS }));
 }
 
-const normalize = (text) => text.replace(LIST_ITEM_RE, "").replace(/\s+/g, " ").trim().toLowerCase();
+export const normalize = (text) => text.replace(LIST_ITEM_RE, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /** 正規化後相同、而且有實際文字（不是只有符號或數字）的行 */
 function findDuplicates(rows) {

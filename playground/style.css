@@ -238,3 +238,20 @@ textarea:focus { border-color: var(--focus); }
 .checkup-next { margin: 0 0 var(--space-3); }
 .checkup-next .hint { margin: var(--space-2) 0 0; }
 .checkup-next .hint:empty { display: none; }
+
+/* 改完再檢一次 */
+.checkup-compare { margin-top: var(--space-6); padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-tight); background: var(--surface); }
+.checkup-compare > summary { cursor: pointer; font-weight: 700; }
+.checkup-compare > .hint { margin-top: var(--space-2); }
+.compare-label { display: block; margin: 0 0 var(--space-1); font-size: var(--text-sm); font-weight: 700; }
+.compare-result:empty { display: none; }
+.compare-result { margin-top: var(--space-4); }
+.compare-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.compare-table th, .compare-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--grid); text-align: right; }
+.compare-table th[scope="row"], .compare-table thead th:first-child { text-align: left; font-weight: 400; }
+.compare-table thead th { color: var(--ink-soft); font-weight: 700; }
+.compare-subhead { margin: var(--space-4) 0 var(--space-1); font-size: 1rem; }
+.compare-download { margin-top: var(--space-4); }
+.compare-download .hint { margin: var(--space-2) 0 0; }
+.compare-download .hint:empty { display: none; }
+#checkup-sample { margin-top: var(--space-2); }

@@ -7,6 +7,8 @@
 ### Added
 
 - 新增 Playground「規則檔健檢」：貼上 `CLAUDE.md`、`AGENTS.md`，在瀏覽器裡找出太籠統的句子、太多強調詞、可以改成 hook 的規則（附可複製的 commit-msg、pre-commit、pre-push 與 Claude Code hook 範例）、沒寫理由的要求、重複，並列出每一段佔多少 tokens；另產生兩階段的深度健檢 prompt，貼給自己的 AI 找前後矛盾、規劃哪些段落按需載入。內容不上傳、不寫進網址
+- 規則檔健檢新增「用範例試試」：手邊沒有規則檔也能按一下載入合成範例，看每一項檢查會抓到什麼
+- 規則檔健檢新增「改完再檢一次」：貼上 AI 改好的新版，對照前後的 tokens 與各項問題數，列出新版新增或改寫後仍命中的問題；可下載只有數字、不含規則原文的對照圖（PNG）
 - 新增 `tests/rule-paths.test.sh`：檢查每份守則的 `paths` 都能編譯，並保留 `ai/pitfalls` 載入範圍的回歸案例
 - `tests/hook-guard.test.sh` 新增 python 與 bash fallback 的引號、heredoc 清空結果逐筆比對（共用案例加 400 筆固定種子的隨機指令）
 
