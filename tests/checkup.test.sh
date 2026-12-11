@@ -272,6 +272,17 @@ console.log("▸ v2 審查修正（agyrev 第 1 輪）");
   check("「無須」不算要求句", !lines(r.noReason).includes(3));
 }
 
+console.log("▸ v2 審查修正（agyrev 第 2 輪）");
+{
+  const r = runCheckup("- commit 前一定要先跑 `npm test`，失敗就不要 commit\n- push 前一定要跑 `npm run lint`，沒過不可 push\n- Always run `npm test` before commit; never commit with failing tests\n");
+  check("「必跑檢查＋失敗不要」的複合句照走 pre-commit／pre-push", r.hook.map((x) => x.kind).join() === "pre-commit,pre-push,pre-commit");
+  check("複合句的範例是跑那個指令", r.hook[0]?.fix.includes("npm test || exit 1") && r.hook[1]?.fix.includes("npm run lint || exit 1"));
+  const fp = runCheckup("- 不要修改 `src/push-notification.ts`\n- 禁止呼叫 `db.commit()`\n");
+  check("反引號裡剛好有 push／commit 字樣的檔名、函式不當 hook", fp.hook.length === 0);
+  const note = runCheckup("- 不要在 commit 時用 `git add -A`\n").hook[0];
+  check("攔截範例說明是純字串比對、可能誤擋", note?.fixNote.includes("純字串比對"));
+}
+
 console.log("▸ 給畫面用的欄位");
 {
   const r = runCheckup("- 寫乾淨的程式碼\n- 寫乾淨的程式碼\n- IMPORTANT a\n- IMPORTANT b\n- IMPORTANT c\n");

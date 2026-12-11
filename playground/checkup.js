@@ -31,6 +31,8 @@ const HOOK_PROHIBIT_RE = /禁止|不要(?!忘)|不得/;
 // 禁令：反引號裡是「不准做的事」，絕不能當成要跑的指令
 const PROHIBIT_RE = /禁止|不要(?!忘)|不可|不得|請勿|絕不|絕對不|\b(?:never|don't|do not)\b/i;
 const HOOK_GIT_RE = /\b(?:commit|push)\b/i;
+// 反引號裡要是 git 指令才算（`src/push-notification.ts`、`db.commit()` 不算）
+const GIT_CMD_RE = /\bgit\s+(?:commit|push)\b/i;
 const COMMIT_MSG_RE = /commit\s*訊息|commit message/i;
 const PUSH_RE = /\bpush/i;
 const COMMIT_RE = /\bcommit\b/i;
@@ -121,18 +123,29 @@ function findHookCandidates(rows) {
       const trigger = HOOK_TRIGGER_RE.test(masked) || HOOK_TIMING_EN_RE.test(masked);
       // 「不要替使用者 commit」這類協作規則不是 hook：要有反引號裡的對象，或明講 commit 訊息
       const prohibitGit =
-        HOOK_PROHIBIT_RE.test(masked) && HOOK_GIT_RE.test(row.text) && (INLINE_CODE_RE.test(row.text) || COMMIT_MSG_RE.test(masked));
+        HOOK_PROHIBIT_RE.test(masked) && (HOOK_GIT_RE.test(masked) || GIT_CMD_RE.test(row.text)) && (INLINE_CODE_RE.test(row.text) || COMMIT_MSG_RE.test(masked));
       return prohibitGit || (trigger && (INLINE_CODE_RE.test(row.text) || HOOK_ACTION_RE.test(masked)));
     })
     .map((row) => {
-      const kind = hookKind(maskQuoted(row.text));
+      const kind = hookKind(row.text);
       return { ...hit(row), kind, ...hookFix(kind, firstInlineCode(row.text)) };
     });
 }
 
-function hookKind(masked) {
+/**
+ * 禁令詞出現在第一段反引號「之前」才算禁令（「禁止執行 `X`」）；
+ * 「commit 前一定要跑 `npm test`，失敗就不要 commit」的禁令在後面，是必跑檢查。
+ */
+function isProhibition(line) {
+  const masked = maskQuoted(line);
+  const codeAt = line.indexOf("`");
+  return PROHIBIT_RE.test(codeAt < 0 ? masked : masked.slice(0, codeAt));
+}
+
+function hookKind(line) {
+  const masked = maskQuoted(line);
   if (COMMIT_MSG_RE.test(masked)) return "commit-msg";
-  if (PROHIBIT_RE.test(masked)) return "block";
+  if (isProhibition(line)) return "block";
   if (PUSH_RE.test(masked)) return "pre-push";
   if (COMMIT_RE.test(masked)) return "pre-commit";
   return "claude-code";
@@ -178,7 +191,7 @@ function hookFix(kind, code) {
     const command = `grep -qF -- ${shellQuote(code)} && { echo ${shellQuote(`已擋下：${code}`)} >&2; exit 2; }; exit 0`;
     return {
       fix: claudeSettings("PreToolUse", { matcher: "Bash", hooks: [{ type: "command", command }] }),
-      fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要執行指令前會跑，指令裡含這段字就擋下（exit 2）。只擋 AI，不擋你自己在終端機打的指令。",
+      fixNote: "加進 .claude/settings.json 的 hooks。AI 每次要執行指令前會跑，指令裡含這段字就擋下（exit 2）。只擋 AI，不擋你自己在終端機打的指令。這是純字串比對，指令裡只是提到（例如 echo 或 commit 訊息）也會擋。",
     };
   }
   const command = `{ ${code || "你的檢查指令"}; } >&2 || exit 2`;
