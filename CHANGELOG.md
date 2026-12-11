@@ -4,6 +4,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- 新增 Playground「規則檔健檢」：貼上 `CLAUDE.md`、`AGENTS.md`，在瀏覽器裡找出太籠統的句子、太多強調詞、可以改成 hook 的規則（附可複製的 commit-msg、pre-commit、pre-push 與 Claude Code hook 範例）、沒寫理由的要求、重複，並列出每一段佔多少 tokens；另產生兩階段的深度健檢 prompt，貼給自己的 AI 找前後矛盾、規劃哪些段落按需載入。內容不上傳、不寫進網址
+- 新增 `tests/rule-paths.test.sh`：檢查每份守則的 `paths` 都能編譯，並保留 `ai/pitfalls` 載入範圍的回歸案例
+- `tests/hook-guard.test.sh` 新增 python 與 bash fallback 的引號、heredoc 清空結果逐筆比對（共用案例加 400 筆固定種子的隨機指令）
+
+### Removed
+
+- 移除 Playground 的「指令攔截」與「守則載入」分頁，網站只留規則檔健檢；頁面不再讀 `data.json`，CSP 改為不允許任何連線。要試寫團隊攔截規則，改在 `.agreements/guard-cases.tsv` 寫應擋與應放行的例子，再執行 `--sync` 驗證
+
 ## [1.11.0] - 2026-11-24
 
 ### Added

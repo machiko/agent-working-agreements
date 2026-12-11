@@ -2,7 +2,7 @@
 # 輸入：PreToolUse JSON。輸出：一行一段子指令，跟 hook-guard.py 的 SEPARATORS 切法相同。
 # 只解碼 "command" 字串本身（到結尾的引號為止），同一行的其他欄位不會被拿去比對。
 # 切之前先跑 mask_inert()：只當資料用的引號內容與 heredoc 內文清空，規則與 hook-guard.py 的 mask_inert 相同，
-# Playground 的 playground/guard-lex.js 也有一份，三份要一起改。
+# 兩份要一起改；tests/hook-guard.test.sh 會比對兩份輸出。
 
 function hexval(h,    i, v, c) {
   v = 0

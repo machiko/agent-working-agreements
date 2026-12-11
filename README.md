@@ -43,7 +43,7 @@ Claude Code 裡執行兩行：
 
 裝好後執行 `/agreements:setup`，依專案技術棧推薦守則組合。Cursor、Copilot、Windsurf、AGENTS.md（Codex、Aider）用一行 `curl` 安裝，見[完整安裝說明](#-選擇你的-ai-agent-進行安裝)。
 
-🧪 想先看攔截規則怎麼判斷？到 [Playground](https://machiko.github.io/agent-working-agreements/) 輸入指令直接試，不用安裝。
+🧪 想先檢查自己的 CLAUDE.md？到 [規則檔健檢](https://machiko.github.io/agent-working-agreements/) 貼上就能看哪裡可以改，不用安裝，內容不會上傳。
 
 ---
 
@@ -309,6 +309,7 @@ scripts/review.sh --staged     # 審查暫存區變更
 - 🛑 **防範憑證外洩**：即時攔截以 `curl`、`wget`、`nc`、`scp` 等傳送 `.env` 的指令
 - 💡 被擋時 Agent 會收到攔截原因；可透過環境變數 `AGREEMENTS_HOOKS_DISABLE=1` 暫時跳過攔截（團隊策略設 `prohibit_disable_hooks` 時無效）
 - ⚙️ 攔截規則集中在 [`scripts/lib/guard-rules.tsv`](scripts/lib/guard-rules.tsv)。有 `python3` 時以 Python 解析指令；沒有時改用 Bash 比對同一份規則，行為一致
+- 🧾 兩種模式跑同一份案例檔 [`tests/fixtures/guard-cases.tsv`](tests/fixtures/guard-cases.tsv)；新增攔截規則時，請在這份檔案補上應擋與應放行的案例
 - 👥 團隊可以在策略檔旁的 `.agreements/guard-rules.tsv` 加自己的攔截規則，只能多擋、不能放寬內建規則（見 [團隊導入指南](docs/team.md#團隊攔截規則)）
 - 💬 只是「提到」不會被擋：`echo`、`printf`、`git commit -m`、`gh pr create --body` 這類指令引號裡的文字，以及交給 `cat`、`tee` 寫檔的 heredoc 內文，只當資料、不拿去比對；接到 `| sh`、`bash -c`、`$(…)` 這類會執行的內容照樣攔截。同一條指令裡只要有一段不是只讀寫資料的指令（例如 `bash`、`make`、`npm`、`./x.sh`），或出現沒把握的語法，整條照原文比對
 - ⚠️ 已知限制：其他指令引號裡提到（例如 `grep "git push --force"`）仍會被擋；先寫進檔案、下一步再執行的指令攔不到，hook 擋的是「不小心」，不是安全邊界
@@ -344,12 +345,11 @@ scripts/hook-guard.sh --install-git-hooks
 scripts/audit.sh --install-hook
 ```
 
-### 🧪 規則命中測試台（[Playground](https://machiko.github.io/agent-working-agreements/)）
-在瀏覽器裡改規則、輸入樣本，馬上看到哪一條規則命中：
-- **指令攔截**：輸入指令，看切出哪幾段子指令、哪一條攔截規則命中、哪一段被放行例外放過，可以直接修改或新增規則再測一次
-- **守則載入**：輸入檔案路徑，看會載入哪些守則；每份守則會顯示命中幾筆路徑，命中超過一半時會提示 glob 範圍可能太寬
-- 比對邏輯跟 `hook-guard` 用同一份案例檔 [`tests/fixtures/guard-cases.tsv`](tests/fixtures/guard-cases.tsv) 驗證；新增攔截規則時，請在這份檔案補上應擋與應放行的案例
-- 本機預覽：`node playground/build-data.mjs > playground/data.json && python3 -m http.server -d playground`
+### 🧪 規則檔健檢（[線上使用](https://machiko.github.io/agent-working-agreements/)）
+貼上你自己的 `CLAUDE.md`、`AGENTS.md`、`.cursorrules`，在瀏覽器裡檢查，不上傳、不寫進網址：
+- **看得出來的問題**：太籠統的句子、強調詞太多、可以改成 hook 的規則（附可複製的範例）、可能沒寫理由、重複，以及每一段佔多少 tokens
+- **要判斷的問題**：前後矛盾、哪些段落該常駐或按需載入、拿掉會不會做錯，複製頁面產生的深度健檢 prompt，貼給你自己的 AI
+- 本機預覽：`python3 -m http.server -d playground`
 
 ### 📝 踩坑事故即時採集 (`/agreements:record`)
 當 Agent 又犯了新的低級錯誤時，執行此技能可透過引導式問答（*現象 → 根本原因 → 預防做法*），去識別化後自動儲存為自訂守則：
@@ -467,6 +467,8 @@ scripts/check-i18n.sh        # 英文守則與中文來源同步（雜湊、結�
 bash tests/install.test.sh   # 多 Agent 安裝與還原完整測試
 bash tests/audit.test.sh     # 主動防線攔截行為測試
 bash tests/hook-guard.test.sh  # 執行期攔截（python3 與 bash 兩種模式）與 Git hook 安裝測試
+bash tests/playground.test.sh  # 規則檔健檢頁面與判斷邏輯測試
+bash tests/rule-paths.test.sh  # 守則 paths 載入範圍測試
 bash tests/policy.test.sh    # 團隊策略檔搜尋與解析測試
 bash tests/team.test.sh      # 團隊導入、同步、團隊守則與防漂移測試
 bash tests/doctor.test.sh    # 守則體檢與自動修復測試

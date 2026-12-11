@@ -1,6 +1,6 @@
-// glob-match.js — 守則 frontmatter paths 的 glob 比對，給 Playground 使用。
+// glob-match.mjs — 守則 frontmatter paths 的 glob 比對，給 tests/rule-paths.test.sh 使用。
 // 採常見 glob 語意：** 跨目錄（含零層）、* 與 ? 不跨 /、{a,b} 多選一。
-// 實際載入由各 Agent 自行比對（Claude Code、Cursor 各有實作），這裡只是近似，頁面上有註明。
+// 實際載入由各 Agent 自行比對（Claude Code、Cursor 各有實作），這裡只是近似。
 
 const REGEX_SPECIAL = /[.+^$()|[\]\\]/;
 

@@ -326,8 +326,8 @@ do_init() {
   echo "2. 轉告成員：pull 之後執行一次"
   echo "   curl -fsSL $(remote_url "$(tool_version)") | bash -s -- --sync"
   echo "3. 團隊規範寫在 .agreements/rules/（格式見裡面的 README.md），改完執行 --sync 再開 PR"
-  echo "4. 要攔截的指令寫在 .agreements/guard-rules.tsv，應擋與應放行的例子寫在 .agreements/guard-cases.tsv；"
-  echo "   可以先在 Playground 試：https://machiko.github.io/agent-working-agreements/"
+  echo "4. 要攔截的指令寫在 .agreements/guard-rules.tsv，應擋與應放行的例子寫在 .agreements/guard-cases.tsv，"
+  echo "   執行 --sync 會跑這些例子驗證"
 }
 
 case "$mode" in

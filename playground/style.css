@@ -1,6 +1,6 @@
-/* style.css — 規則命中測試台。方向：淺色操作主控台。
+/* style.css — 規則檔健檢。方向：淺色操作主控台。
    等寬字負責規則與指令，系統 sans 負責說明（不載入外部字型：零網路請求、完整涵蓋中文字）。
-   顏色只拿來表達判定：紅＝拒絕、綠＝放行、琥珀＝被例外放行、灰＝未命中。 */
+   顏色只拿來表達結果：紅＝可能需要處理、綠＝沒有發現、灰＝行號這類輔助資訊。 */
 
 :root {
   --paper: oklch(97.4% 0.008 85);
@@ -13,9 +13,6 @@
   --deny: oklch(52% 0.19 27);
   --deny-wash: oklch(95% 0.035 27);
   --allow: oklch(48% 0.12 152);
-  --allow-wash: oklch(95.5% 0.035 152);
-  --exempt: oklch(80% 0.14 80);
-  --exempt-wash: oklch(96% 0.05 85);
   --miss: oklch(60% 0.01 260);
   --focus: oklch(55% 0.17 255);
 
@@ -79,38 +76,7 @@ h1 {
 
 .lede { max-width: 46rem; margin: 0; color: var(--ink-soft); }
 
-.tabs {
-  display: flex;
-  gap: var(--space-1);
-  margin-top: var(--space-8);
-  border-bottom: 2px solid var(--ink);
-}
-
-.tab {
-  padding: var(--space-3) var(--space-6);
-  border: 2px solid transparent;
-  border-bottom: 0;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
-}
-
-.tab:hover { color: var(--ink); background: var(--surface); }
-.tab[aria-selected="true"] { color: var(--paper); background: var(--ink); border-color: var(--ink); }
-.tab-num { margin-right: var(--space-2); opacity: 0.6; }
-
-.notice {
-  margin: var(--space-4) clamp(1rem, 4vw, 3rem) 0;
-  padding: var(--space-3) var(--space-4);
-  border-left: 4px solid var(--deny);
-  background: var(--deny-wash);
-}
-
-/* ---- 工作台：左邊編輯規則，右邊丟樣本 ---- */
+/* ---- 工作台：左邊貼規則檔，右邊看結果 ---- */
 
 main { padding: var(--space-6) clamp(1rem, 4vw, 3rem) var(--space-section); }
 
@@ -166,54 +132,10 @@ h2 { margin: 0 0 var(--space-2); font-size: 1.15rem; letter-spacing: -0.01em; }
 .button:active { transform: translateY(1px); }
 .button-ghost { background: transparent; color: var(--ink); }
 
-.icon-button {
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink-soft);
-  font-size: 1.1rem;
-  line-height: 1;
-  cursor: pointer;
-}
+/* grid 子項目預設不會縮到比內容窄，長的規則行會把版面撐破 */
+.results > * { min-width: 0; }
 
-.icon-button:hover { border-color: var(--deny); color: var(--deny); }
-
-.rule-list { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-3); }
-
-/* grid 子項目預設不會縮到比內容窄，長路徑與長 glob 會把版面撐破 */
-.rule-list > li, .results > * { min-width: 0; }
-
-.rule-row, .load-row {
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--line);
-  border-radius: var(--radius-tight);
-  background: var(--paper);
-}
-
-.rule-row.has-error { border-left-color: var(--deny); }
-.load-row.is-hit { border-left-color: var(--allow); }
-.load-row.is-broad { border-left-color: var(--exempt); background: var(--exempt-wash); }
-
-.rule-row-head, .load-row-head {
-  display: flex;
-  align-items: end;
-  gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.load-row-head { align-items: center; }
-.load-row-head > * { min-width: 0; }
-.rule-row-head .field { flex: 1; margin: 0; }
-.rule-index { padding-bottom: var(--space-2); font-family: var(--font-mono); font-weight: 700; }
-
-.field { display: block; margin-top: var(--space-2); }
-.field-label { display: block; margin-bottom: 2px; color: var(--ink-soft); font-size: var(--text-sm); }
-
-input, textarea {
+textarea {
   width: 100%;
   padding: var(--space-2);
   border: 1px solid var(--line);
@@ -225,34 +147,9 @@ input, textarea {
   resize: vertical;
 }
 
-input:focus, textarea:focus { border-color: var(--focus); }
+textarea:focus { border-color: var(--focus); }
 
-.rule-error { margin: var(--space-2) 0 0; color: var(--deny); font-size: var(--text-sm); }
-.rule-error:empty, .load-broad:empty { display: none; }
-
-.expanded { margin-top: var(--space-2); font-size: var(--text-sm); color: var(--ink-soft); }
-.expanded summary { cursor: pointer; }
-.expanded code { display: block; margin-top: var(--space-1); white-space: pre-wrap; color: var(--ink); }
-
-.tier {
-  flex: none;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-tight);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  background: var(--grid);
-}
-
-.tier-core { background: var(--ink); color: var(--paper); }
-.tier-custom { background: var(--exempt); color: var(--ink); }
-
-.load-id { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
-input.load-id { font-weight: 700; }
-.load-count { flex: none; white-space: nowrap; color: var(--ink-soft); font-family: var(--font-mono); font-size: var(--text-sm); }
-.load-label { margin: 0; color: var(--ink-soft); font-size: var(--text-sm); }
-.load-broad { margin: var(--space-2) 0 0; font-size: var(--text-sm); font-weight: 600; }
-
-/* ---- 樣本與結果 ---- */
+/* ---- 結果 ---- */
 
 .sample-input {
   min-height: 9rem;
@@ -273,7 +170,7 @@ input.load-id { font-weight: 700; }
 
 .results { display: grid; gap: var(--space-3); }
 
-.verdict, .file-card {
+.verdict {
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
   border-left: 6px solid var(--miss);
@@ -283,7 +180,7 @@ input.load-id { font-weight: 700; }
 }
 
 .verdict-deny { border-left-color: var(--deny); }
-.verdict-allow, .file-hit { border-left-color: var(--allow); }
+.verdict-allow { border-left-color: var(--allow); }
 
 .verdict-head { display: flex; align-items: baseline; gap: var(--space-3); }
 
@@ -308,36 +205,6 @@ input.load-id { font-weight: 700; }
   font-size: var(--text-sm);
 }
 
-.segments { margin: var(--space-2) 0 0; padding-left: var(--space-6); display: grid; gap: var(--space-2); }
-.segment::marker { color: var(--miss); font-family: var(--font-mono); font-size: var(--text-sm); }
-.segment-text { white-space: pre-wrap; }
-.segment-miss { margin: 2px 0 0; color: var(--miss); font-size: var(--text-sm); }
-
-mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); }
-.mark-hit { background: var(--deny-wash); box-shadow: inset 0 -2px 0 var(--deny); }
-.mark-allowed { background: var(--exempt-wash); box-shadow: inset 0 -2px 0 var(--exempt); }
-
-.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-
-.chip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  max-width: 100%;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-tight);
-  font-size: var(--text-sm);
-}
-
-.chip > span { padding: 0 var(--space-2); overflow-wrap: anywhere; }
-.chip-rule { background: var(--paper); }
-.chip-hit .chip-status { background: var(--deny); color: var(--surface); font-weight: 700; }
-.chip-allowed .chip-status { background: var(--exempt); color: var(--ink); font-weight: 700; }
-.chip-error .chip-status { background: var(--ink); color: var(--paper); }
-.chip-load .chip-status { background: var(--allow-wash); color: var(--ink); }
-
-.file-path { font-weight: 700; }
-
 .colophon {
   padding: var(--space-6) clamp(1rem, 4vw, 3rem);
   border-top: 1px solid var(--line);
@@ -349,37 +216,13 @@ mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); 
 
 @media (max-width: 860px) {
   .workbench { grid-template-columns: minmax(0, 1fr); }
-  .editor { position: static; max-height: 28rem; }
-  .tab { padding: var(--space-2) var(--space-3); white-space: nowrap; }
-  /* 健檢頁的輸入區不限高，複製 prompt 的按鈕才不會被捲到看不見 */
-  #panel-checkup .editor { max-height: none; }
-}
-
-@media (max-width: 480px) {
-  .tab-num { display: none; }
+  /* 窄螢幕的輸入區不限高，複製 prompt 的按鈕才不會被捲到看不見 */
+  .editor { position: static; max-height: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
   .button:hover, .button:active { transform: none; }
-}
-
-/* 團隊規則檔：匯入與匯出 */
-.team-file { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dashed var(--grid); }
-.team-file summary { cursor: pointer; font-weight: 700; }
-.team-file summary code { font-weight: 400; }
-.team-file textarea { width: 100%; }
-.team-file .actions { margin-top: var(--space-2); }
-.team-file .hint:empty { display: none; }
-.rule-row-head .tier { align-self: center; }
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 /* 規則檔健檢 */
