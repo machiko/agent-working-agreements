@@ -219,8 +219,9 @@ diffs = []
 for cmd in inputs:
     # 跟 Claude Code 實際送的一樣，中文直接是 UTF-8（不轉成 \uXXXX）
     payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False)
-    awk = subprocess.run(["awk", "-v", "MASK_ONLY=1", "-f", sys.argv[2]], input=payload, capture_output=True, text=True).stdout
-    if awk != mod.mask_inert(cmd):
+    # 明定 UTF-8：在 LC_ALL=C 的環境裡，text=True 預設編碼會在中文上拋錯
+    res = subprocess.run(["awk", "-v", "MASK_ONLY=1", "-f", sys.argv[2]], input=payload, capture_output=True, text=True, encoding="utf-8")
+    if res.returncode != 0 or res.stdout != mod.mask_inert(cmd):
         diffs.append(cmd)
 print(len(inputs), len(diffs), json.dumps(diffs[:3], ensure_ascii=False))
 PY
@@ -228,7 +229,10 @@ PY
   read -r mask_total mask_diff mask_sample <<< "$mask_report"
   check "python 與 awk 輸出一致（${mask_total:-0} 筆，含 400 筆隨機）" '[ "${mask_total:-0}" -gt 400 ] && [ "${mask_diff:-1}" -eq 0 ]'
   [ "${mask_diff:-1}" -eq 0 ] || echo "  差異：$mask_sample" >&2
-  check "只是提到的文字被清空" '[ "$(python3 -c "import importlib.util,sys;s=importlib.util.spec_from_file_location(\"h\",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.mask_inert(sys.argv[2]))" "$PYG" "echo \"git reset --hard\" && ls")" = "echo \"\" && ls" ]'
+  # 兩份一起退化時（例如都把會執行的管線也清空），逐筆比對抓不到，所以另外直接斷言 mask_inert 的契約
+  py_mask() { python3 -c "import importlib.util,sys;s=importlib.util.spec_from_file_location('h',sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.mask_inert(sys.argv[2]))" "$PYG" "$1"; }
+  check "只是提到的文字被清空" '[ "$(py_mask "echo \"drop the table\" && ls")" = "echo \"\" && ls" ]'
+  check "真正會執行的內容保留" '[ "$(py_mask "echo '"'"'x'"'"' | sh")" = "echo '"'"'x'"'"' | sh" ]'
 else
   echo "▸ 略過 python 與 awk 清空一致性（環境沒有 python3）"
 fi

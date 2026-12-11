@@ -1,6 +1,6 @@
 /* style.css — 規則檔健檢。方向：淺色操作主控台。
    等寬字負責規則與指令，系統 sans 負責說明（不載入外部字型：零網路請求、完整涵蓋中文字）。
-   顏色只拿來表達判定：紅＝拒絕、綠＝放行、琥珀＝被例外放行、灰＝未命中。 */
+   顏色只拿來表達結果：紅＝可能需要處理、綠＝沒有發現、灰＝行號這類輔助資訊。 */
 
 :root {
   --paper: oklch(97.4% 0.008 85);
@@ -13,9 +13,6 @@
   --deny: oklch(52% 0.19 27);
   --deny-wash: oklch(95% 0.035 27);
   --allow: oklch(48% 0.12 152);
-  --allow-wash: oklch(95.5% 0.035 152);
-  --exempt: oklch(80% 0.14 80);
-  --exempt-wash: oklch(96% 0.05 85);
   --miss: oklch(60% 0.01 260);
   --focus: oklch(55% 0.17 255);
 
@@ -79,7 +76,7 @@ h1 {
 
 .lede { max-width: 46rem; margin: 0; color: var(--ink-soft); }
 
-/* ---- 工作台：左邊編輯規則，右邊丟樣本 ---- */
+/* ---- 工作台：左邊貼規則檔，右邊看結果 ---- */
 
 main { padding: var(--space-6) clamp(1rem, 4vw, 3rem) var(--space-section); }
 
@@ -135,10 +132,10 @@ h2 { margin: 0 0 var(--space-2); font-size: 1.15rem; letter-spacing: -0.01em; }
 .button:active { transform: translateY(1px); }
 .button-ghost { background: transparent; color: var(--ink); }
 
-/* grid 子項目預設不會縮到比內容窄，長路徑與長 glob 會把版面撐破 */
- .results > * { min-width: 0; }
+/* grid 子項目預設不會縮到比內容窄，長的規則行會把版面撐破 */
+.results > * { min-width: 0; }
 
-input, textarea {
+textarea {
   width: 100%;
   padding: var(--space-2);
   border: 1px solid var(--line);
@@ -150,9 +147,9 @@ input, textarea {
   resize: vertical;
 }
 
-input:focus, textarea:focus { border-color: var(--focus); }
+textarea:focus { border-color: var(--focus); }
 
-/* ---- 樣本與結果 ---- */
+/* ---- 結果 ---- */
 
 .sample-input {
   min-height: 9rem;
@@ -208,8 +205,6 @@ input:focus, textarea:focus { border-color: var(--focus); }
   font-size: var(--text-sm);
 }
 
-mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); }
-
 .colophon {
   padding: var(--space-6) clamp(1rem, 4vw, 3rem);
   border-top: 1px solid var(--line);
@@ -221,9 +216,8 @@ mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); 
 
 @media (max-width: 860px) {
   .workbench { grid-template-columns: minmax(0, 1fr); }
-  .editor { position: static; max-height: 28rem; }
-  /* 健檢頁的輸入區不限高，複製 prompt 的按鈕才不會被捲到看不見 */
-  #panel-checkup .editor { max-height: none; }
+  /* 窄螢幕的輸入區不限高，複製 prompt 的按鈕才不會被捲到看不見 */
+  .editor { position: static; max-height: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

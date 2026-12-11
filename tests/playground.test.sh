@@ -12,7 +12,7 @@ html="$ROOT/playground/index.html"
 if grep -q "connect-src 'none'" "$html"; then echo "  ✓ CSP 不允許任何連線（connect-src 'none'）"; else echo "  ✗ CSP 應為 connect-src 'none'" >&2; rc=1; fi
 if grep -Eq 'role="tab"|data[.]json' "$html" "$ROOT"/playground/*.js; then echo "  ✗ 還有分頁或資料檔的殘留" >&2; rc=1; else echo "  ✓ 沒有分頁與資料檔的殘留"; fi
 # 每個 import 的相對路徑都要存在
-missing="$(grep -ho 'from "\./[^"]*"' "$ROOT"/playground/*.js | sed 's/from "\.\///; s/"$//' | sort -u | while read -r f; do [ -f "$ROOT/playground/$f" ] || echo "$f"; done)"
+missing="$(grep -Eho "from ['\"]\./[^'\"]*['\"]" "$ROOT"/playground/*.js | sed -E "s/^from ['\"]\.\///; s/['\"]$//" | sort -u | while read -r f; do [ -f "$ROOT/playground/$f" ] || echo "$f"; done)"
 if [ -z "$missing" ]; then echo "  ✓ 所有 import 的檔案都存在"; else echo "  ✗ 找不到：$missing" >&2; rc=1; fi
 if grep -q 'src="app.js"' "$html" && [ -f "$ROOT/playground/app.js" ]; then echo "  ✓ 頁面載入 app.js"; else echo "  ✗ 頁面沒有載入 app.js" >&2; rc=1; fi
 
