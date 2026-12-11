@@ -14,9 +14,10 @@ fi
 node --input-type=module - "$ROOT" <<'JS'
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
 const root = process.argv[2];
 const load = (rel) => import(pathToFileURL(join(root, rel)).href);
-const { resolveLang, t, DEFAULT_LANG } = await load("playground/i18n.js");
+const { resolveLang, t, DEFAULT_LANG, browserLanguages } = await load("playground/i18n.js");
 const { STRINGS_ZH } = await load("playground/strings-zh.js");
 const { STRINGS_EN } = await load("playground/strings-en.js");
 const { runCheckup, buildDeepPrompt } = await load("playground/checkup.js");
@@ -40,6 +41,8 @@ check("沒有參數、瀏覽器 zh-TW → zh-Hant", resolveLang(null, ["zh-TW", 
 check("沒有參數、瀏覽器 ja → en", resolveLang("", ["ja"]) === "en");
 check("未知參數 fr 退回瀏覽器語言", resolveLang("fr", ["zh-HK"]) === "zh-Hant" && resolveLang("fr", ["de"]) === "en");
 check("瀏覽器語言清單空的 → 預設語言", resolveLang(null, []) === DEFAULT_LANG && DEFAULT_LANG === "zh-Hant");
+check("languages 空、但有 navigator.language 時用它", resolveLang(null, browserLanguages({ languages: [], language: "en-GB" }))[0] === "e");
+check("languages 與 language 都沒有 → 預設語言", resolveLang(null, browserLanguages({})) === DEFAULT_LANG);
 
 console.log("▸ E5 字典一致");
 {
@@ -58,6 +61,12 @@ console.log("▸ E5 字典一致");
   check(`英文字典不含中文字（含中文：${hanInEn.join(",") || "無"}）`, !hanInEn.length);
   check("t() 代入佔位符", t("en", "summary.stats", { lines: 3, chars: "12", tokens: "4", flagged: 1 }).includes("3"));
   check("t() 代入的值含 $& 也照原樣放入", t("en", "hook.blocked", { code: "$& rm" }).includes("$& rm"));
+  // index.html 用到的鍵都要在字典裡、而且是單一字串（拼錯鍵名只會在瀏覽器執行期才拋錯）
+  const html = readFileSync(join(root, "playground/index.html"), "utf8");
+  const htmlKeys = [...html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)].map((m) => m[1]);
+  const badHtmlKeys = htmlKeys.filter((k) => typeof STRINGS_ZH[k] !== "string" || typeof STRINGS_EN[k] !== "string");
+  check(`index.html 的 data-i18n 鍵都在字典裡（有問題：${badHtmlKeys.join(",") || "無"}）`, htmlKeys.length >= 15 && !badHtmlKeys.length);
+  check("對照表 tokens 列也走字典", typeof STRINGS_EN["row.tokens"] === "string" && /^[A-Z]/.test(STRINGS_EN["row.tokens"]));
   let threw = false;
   try { t("en", "no.such.key"); } catch { threw = true; }
   check("t() 找不到鍵時拋錯，不會默默顯示空白", threw);
@@ -92,7 +101,7 @@ console.log("▸ E6 英文產出不夾中文");
   const fixed = prompt.split(rules).join("");
   check("英文深度 prompt 的固定文字不含中文", !HAN.test(fixed));
   check("英文深度 prompt 有兩階段", /stage 1/i.test(prompt) && /stage 2/i.test(prompt));
-  check("英文深度 prompt 有四種結論", ["Keep", "Rewrite", "Suggest removing", "Needs your confirmation"].every((w) => prompt.includes(w)));
+  check("英文深度 prompt 有四種結論", ["Keep", "Rewrite", "Suggest removing", "Needs confirmation"].every((w) => prompt.includes(w)));
   check("英文深度 prompt 原文完整附在最後", prompt.includes(rules));
 
   const c = compareCheckups(rules, "- 套件一律用 pnpm\n", "en");

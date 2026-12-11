@@ -346,7 +346,7 @@ scripts/audit.sh --install-hook
 ```
 
 ### 🧪 Rules Checkup ([open online](https://machiko.github.io/agent-working-agreements/?lang=en))
-Paste your own `CLAUDE.md`, `AGENTS.md`, or `.cursorrules` and check it in the browser. Nothing is uploaded or written to the URL. The page is in Traditional Chinese.
+Paste your own `CLAUDE.md`, `AGENTS.md`, or `.cursorrules` and check it in the browser. Nothing is uploaded or written to the URL. Available in English and Traditional Chinese.
 - **Visible issues**: vague sentences, too many emphasis words, rules that could become hooks (with copyable examples), rules that may lack a reason, duplicates, and how many tokens each section takes
 - **Issues that need judgment**: contradictions, which sections should always load or load on demand, and whether removing a line would cause mistakes. Copy the deep-checkup prompt the page builds and paste it into your own AI.
 - Local preview: `python3 -m http.server -d playground`

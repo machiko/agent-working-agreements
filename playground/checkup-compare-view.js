@@ -32,7 +32,7 @@ function compareTable(c, lang) {
     h(
       "tbody",
       {},
-      h("tr", {}, h("th", { scope: "row" }, "tokens"), h("td", { class: "mono" }, c.tokens.before.toLocaleString()), h("td", { class: "mono" }, c.tokens.after.toLocaleString()), h("td", { class: "mono" }, tokensChange(c.tokens, lang))),
+      h("tr", {}, h("th", { scope: "row" }, t(lang, "row.tokens")), h("td", { class: "mono" }, c.tokens.before.toLocaleString()), h("td", { class: "mono" }, c.tokens.after.toLocaleString()), h("td", { class: "mono" }, tokensChange(c.tokens, lang))),
       c.rows.map((row) =>
         h("tr", {}, h("th", { scope: "row" }, row.label), h("td", { class: "mono" }, show(row, row.before)), h("td", { class: "mono" }, show(row, row.after)), h("td", { class: "mono" }, deltaText(row, lang))),
       ),

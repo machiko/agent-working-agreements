@@ -30,6 +30,16 @@ export function resolveLang(param, languages) {
   return matchLang(first) === "zh-Hant" ? "zh-Hant" : "en";
 }
 
+/**
+ * 瀏覽器偏好的語言清單；少數 WebView 的 navigator.languages 是空的，改用 navigator.language。
+ * @param {{ languages?: readonly string[], language?: string }} nav
+ * @returns {string[]}
+ */
+export function browserLanguages(nav) {
+  if (nav?.languages?.length) return [...nav.languages];
+  return nav?.language ? [nav.language] : [];
+}
+
 function lookup(lang, key) {
   const dict = Object.hasOwn(DICTS, lang) ? DICTS[lang] : DICTS[DEFAULT_LANG];
   if (!Object.hasOwn(dict, key)) throw new Error(`i18n: missing key "${key}" for ${lang}`);

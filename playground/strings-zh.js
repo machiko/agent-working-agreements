@@ -111,6 +111,7 @@ export const STRINGS_ZH = Object.freeze({
   "prompt.end": "----- 規則檔結束 -----",
 
   // 改完再檢一次
+  "row.tokens": "tokens",
   "row.lines": "行數",
   "row.vague": "太籠統",
   "row.emphasis": "強調詞",

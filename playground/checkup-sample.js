@@ -25,7 +25,7 @@ export const SAMPLE_RULES = `# 專案規則
 // 英文範例：一樣是自己編的，每張檢查卡都至少命中一次
 export const SAMPLE_RULES_EN = `# Project rules
 
-## Answering
+## Responses
 - Reply in English
 - Try to keep answers short
 - IMPORTANT: if anything is unclear, you MUST ask first

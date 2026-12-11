@@ -3,7 +3,7 @@
 import { copyDeepPrompt, renderCheckup } from "./checkup-view.js";
 import { renderCompare } from "./checkup-compare-view.js";
 import { SAMPLE_RULES, SAMPLE_RULES_EN } from "./checkup-sample.js";
-import { LANGS, resolveLang, t } from "./i18n.js";
+import { LANGS, browserLanguages, resolveLang, t } from "./i18n.js";
 import { h } from "./dom.js";
 
 const RENDER_DELAY_MS = 120;
@@ -12,7 +12,7 @@ const SAMPLES = Object.freeze({ "zh-Hant": SAMPLE_RULES, en: SAMPLE_RULES_EN });
 
 const $ = (id) => document.getElementById(id);
 
-let lang = resolveLang(new URLSearchParams(location.search).get("lang"), navigator.languages);
+let lang = resolveLang(new URLSearchParams(location.search).get("lang"), browserLanguages(navigator));
 let checkupText = "";
 let afterText = "";
 let renderTimer = 0;
