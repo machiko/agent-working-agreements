@@ -31,9 +31,9 @@ const HOOK_PROHIBIT_RE = /禁止|不要(?!忘)|不得/;
 // 禁令：反引號裡是「不准做的事」，絕不能當成要跑的指令
 const PROHIBIT_RE = /禁止|不要(?!忘)|不可|不得|請勿|絕不|絕對不|\b(?:never|don't|do not)\b/i;
 const HOOK_GIT_RE = /\b(?:commit|push)\b/i;
-// 反引號裡要是 git 指令才算（`src/push-notification.ts`、`db.commit()` 不算）
 // 「一定要跑 `X`」的跑：反引號前有這個字才算要執行的檢查
 const RUN_VERB_RE = /跑|執行|\brun\b/i;
+// 反引號裡要是 git 指令才算（`src/push-notification.ts`、`db.commit()` 不算）
 const GIT_CMD_RE = /\bgit\s+(?:commit|push)\b/i;
 const COMMIT_MSG_RE = /commit\s*訊息|commit message/i;
 const PUSH_RE = /\bpush/i;
