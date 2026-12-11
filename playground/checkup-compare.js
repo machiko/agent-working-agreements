@@ -69,7 +69,8 @@ export function buildReport(compare) {
   const pct = finite(compare.tokens?.pct) ?? 0;
   const slimmer = before !== null && after !== null && after < before;
   const rows = (compare.rows || [])
-    .filter((row) => LABELS[row.key])
+    // 只認內建表自己的鍵，toString 這類原型鏈上的名字不算
+    .filter((row) => Object.hasOwn(LABELS, row.key))
     .map((row) => {
       const { label, percent } = LABELS[row.key];
       const show = (v) => (finite(v) === null ? "—" : percent ? `${v}%` : formatNumber(v));

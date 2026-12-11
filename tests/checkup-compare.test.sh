@@ -57,17 +57,25 @@ console.log("▸ D6 前後對照");
   const c = compareCheckups(base, after);
   check("D6b tokens 變多：百分比為正", c.tokens.pct > 0);
   check("D6b 對照圖標題不寫「瘦身」", !buildReport(c).title.includes("瘦身"));
+  check("D6b 對照圖百分比以 + 開頭", buildReport(c).pctText.startsWith("+"));
   check("tokens 減少時標題寫「瘦身」", buildReport(compareCheckups(base, "- 套件一律用 pnpm，因為 lockfile 是 pnpm 的\n")).title.includes("瘦身"));
 }
 {
   const c = compareCheckups(base, base);
   check("D6c 兩邊相同：差值 0、0%", c.tokens.delta === 0 && c.tokens.pct === 0);
   check("D6c 新版命中的問題為空", c.newIssues.length === 0);
+  const zero = compareCheckups("", "- 寫測試\n");
+  check("D6c 舊版 0 tokens 時百分比為 0、不是 Infinity 或 NaN", zero.tokens.pct === 0 && buildReport(zero).pctText === "0%");
 }
 {
   const c = compareCheckups("- 寫乾淨的程式碼\n", "- 寫測試\n");
   const top = c.rows.find((x) => x.key === "topShare");
   check("D6d 沒有標題時最大段佔比是 null、不拋錯", top.before === null && top.after === null);
+  const oneSide = compareCheckups("## 段落\n內容\n", "- 寫測試\n");
+  const topOne = oneSide.rows.find((x) => x.key === "topShare");
+  check("D6d 只有一邊有標題：有的那邊是數字、沒有的是 null", topOne.before === 100 && topOne.after === null);
+  const reportRow = buildReport(oneSide).rows.find((x) => x.label === "最大段佔比");
+  check("D6d 對照圖把 null 顯示成「—」", reportRow.before === "100%" && reportRow.after === "—");
 }
 
 console.log("▸ D7 新版命中的問題");
@@ -97,6 +105,10 @@ console.log("▸ D8 對照圖不含原文");
   check("含前後 tokens 數字", all.includes(c.tokens.before.toLocaleString("en-US")) && all.includes(c.tokens.after.toLocaleString("en-US")));
   check("含網站網址", all.includes(SITE_URL) && SITE_URL.startsWith("https://"));
   check("buildReport 只接受數字：傳入原文欄位也不會被印出", !JSON.stringify(buildReport({ ...c, beforeText: "SECRET-MARKER-123" })).includes("SECRET"));
+  const proto = buildReport({ ...c, rows: [{ key: "toString", before: 1, after: 2 }, { key: "constructor", before: 1, after: 2 }] });
+  check("原型鏈上的鍵名（toString、constructor）不會變成對照圖的列", proto.rows.length === 0);
+  const textual = buildReport({ ...c, rows: [{ key: "vague", before: "SECRET-MARKER-123", after: 1 }] });
+  check("列的值不是數字時顯示「—」，不印出內容", textual.rows[0].before === "—" && !JSON.stringify(textual).includes("SECRET"));
 }
 
 console.log(`\n${pass} 通過，${fail} 失敗`);

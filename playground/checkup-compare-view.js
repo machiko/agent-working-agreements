@@ -15,6 +15,12 @@ function deltaText(row) {
   return d > 0 ? `+${d}${unit}` : `−${Math.abs(d)}${unit}`;
 }
 
+function tokensChange({ delta, pct }) {
+  if (delta === 0) return "不變";
+  const abs = Math.abs(delta).toLocaleString();
+  return `${delta > 0 ? "+" : "−"}${abs}（${formatPct(pct)}）`;
+}
+
 function compareTable(c) {
   return h(
     "table",
@@ -23,7 +29,7 @@ function compareTable(c) {
     h(
       "tbody",
       {},
-      h("tr", {}, h("th", { scope: "row" }, "tokens"), h("td", { class: "mono" }, c.tokens.before.toLocaleString()), h("td", { class: "mono" }, c.tokens.after.toLocaleString()), h("td", { class: "mono" }, formatPct(c.tokens.pct))),
+      h("tr", {}, h("th", { scope: "row" }, "tokens"), h("td", { class: "mono" }, c.tokens.before.toLocaleString()), h("td", { class: "mono" }, c.tokens.after.toLocaleString()), h("td", { class: "mono" }, tokensChange(c.tokens))),
       c.rows.map((row) =>
         h("tr", {}, h("th", { scope: "row" }, row.label), h("td", { class: "mono" }, show(row, row.before)), h("td", { class: "mono" }, show(row, row.after)), h("td", { class: "mono" }, deltaText(row))),
       ),

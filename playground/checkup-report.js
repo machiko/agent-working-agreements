@@ -18,6 +18,9 @@ const COLOR = Object.freeze({
   up: "#b3402e",
 });
 
+const TOKENS_FONT_PX = 64;
+const PCT_GAP = 32;
+
 const pctColor = (text) => (text.startsWith("−") ? COLOR.down : text.startsWith("+") ? COLOR.up : COLOR.soft);
 
 function drawRows(ctx, rows, top) {
@@ -37,13 +40,34 @@ function drawRows(ctx, rows, top) {
   });
 }
 
+/** 「12,345 → 10,234 tokens −17%」這種長數字放不下時，等比縮小字級，不讓百分比被切掉 */
+export function fitFontSize(measure, maxWidth, basePx) {
+  const width = measure(basePx);
+  return width <= maxWidth ? basePx : Math.floor((basePx * maxWidth) / width);
+}
+
+function drawTokensLine(ctx, report) {
+  const measure = (px) => {
+    ctx.font = `700 ${px}px ${MONO}`;
+    return ctx.measureText(report.tokensLine).width + PCT_GAP + ctx.measureText(report.pctText).width;
+  };
+  const px = fitFontSize(measure, WIDTH - PAD * 2, TOKENS_FONT_PX);
+  ctx.font = `700 ${px}px ${MONO}`;
+  ctx.fillStyle = COLOR.ink;
+  ctx.fillText(report.tokensLine, PAD, PAD + 150);
+  const tokensWidth = ctx.measureText(report.tokensLine).width;
+  ctx.fillStyle = pctColor(report.pctText);
+  ctx.fillText(report.pctText, PAD + tokensWidth + PCT_GAP, PAD + 150);
+}
+
 /**
  * @param {{ title: string, tokensLine: string, pctText: string, rows: Array<{label: string, before: string, after: string}>, url: string }} report
- * @returns {HTMLCanvasElement}
+ * @returns {HTMLCanvasElement | null} 瀏覽器不支援 canvas 2D 時回傳 null
  */
 export function drawReport(report) {
   const canvas = h("canvas", { width: WIDTH, height: HEIGHT });
   const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
   ctx.fillStyle = COLOR.paper;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.textBaseline = "alphabetic";
@@ -52,11 +76,7 @@ export function drawReport(report) {
   ctx.font = `700 52px ${FONT}`;
   ctx.fillText(report.title, PAD, PAD + 40);
 
-  ctx.font = `700 64px ${MONO}`;
-  ctx.fillText(report.tokensLine, PAD, PAD + 150);
-  const tokensWidth = ctx.measureText(report.tokensLine).width;
-  ctx.fillStyle = pctColor(report.pctText);
-  ctx.fillText(report.pctText, PAD + tokensWidth + 32, PAD + 150);
+  drawTokensLine(ctx, report);
 
   ctx.fillStyle = COLOR.soft;
   ctx.font = `26px ${FONT}`;
@@ -82,8 +102,10 @@ export function drawReport(report) {
  * @returns {Promise<string>} 給使用者看的狀態文字
  */
 export function downloadReport(report) {
+  const canvas = drawReport(report);
+  if (!canvas) return Promise.resolve("瀏覽器無法產生圖片，請換一個瀏覽器再試。");
   return new Promise((resolve) => {
-    drawReport(report).toBlob((blob) => {
+    canvas.toBlob((blob) => {
       if (!blob) {
         resolve("瀏覽器無法產生圖片，請換一個瀏覽器再試。");
         return;
