@@ -384,7 +384,14 @@ mark { padding: 1px 2px; border-radius: var(--radius-tight); color: var(--ink); 
 
 /* 規則檔健檢 */
 .checkup-rows { margin: var(--space-2) 0 0; padding: 0; list-style: none; display: grid; gap: var(--space-1); }
-.checkup-row { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.checkup-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); min-width: 0; }
 .checkup-line { flex: none; color: var(--miss); font-size: var(--text-sm); }
 .checkup-text { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .checkup-note { flex: none; color: var(--ink-soft); font-size: var(--text-sm); }
+.checkup-detail { flex-basis: 100%; margin: 0; padding-left: var(--space-6); color: var(--ink-soft); font-size: var(--text-sm); }
+.checkup-fix summary { cursor: pointer; }
+.checkup-fix-note { margin: var(--space-1) 0 0; }
+.checkup-fix-code { margin: var(--space-1) 0; padding: var(--space-2); overflow-x: auto; border-radius: var(--radius-tight); background: var(--grid); color: var(--ink); white-space: pre; }
+.checkup-next { margin: 0 0 var(--space-3); }
+.checkup-next .hint { margin: var(--space-2) 0 0; }
+.checkup-next .hint:empty { display: none; }
