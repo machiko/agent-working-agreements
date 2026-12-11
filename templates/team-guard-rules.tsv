@@ -11,7 +11,7 @@
 # 佔位符：{S} 空白或 Tab；{NS} 非空白且非引號；{E} 字詞結尾
 # 不要用 \b \s \d \w 與 (?…)：沒有 python3 時改用 grep -E 比對，這些寫法不支援
 #
-# 先在 Playground 試寫：https://machiko.github.io/agent-working-agreements/
+# 在 .agreements/guard-cases.tsv 寫應擋（deny）與應放行（allow）的例子，執行 install.sh --sync 驗證。
 # 寫錯的行在執行時會被跳過並警告；install.sh --sync 會列出問題，--check-drift 會失敗。
 #
 # 範例（拿掉開頭的 # 就生效）：

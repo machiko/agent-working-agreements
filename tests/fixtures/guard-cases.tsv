@@ -1,4 +1,4 @@
-# guard-cases.tsv — 攔截規則的共用案例：hook-guard（python、bash fallback）與 Playground（JS）跑同一份。
+# guard-cases.tsv — 攔截規則的共用案例：hook-guard 的 python 與 bash fallback 兩種模式跑同一份。
 # 格式：deny 或 allow<TAB>指令。新增攔截規則時，在這裡補上應擋與應放行的案例。
 deny	git push origin main --force
 deny	git push origin fix/test -f

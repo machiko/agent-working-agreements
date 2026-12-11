@@ -39,7 +39,7 @@ is_deny() { printf '%s' "$1" | grep -Eq '"permissionDecision"[[:space:]]*:[[:spa
 denies()  { local o; o="$(guard_out "$@")"; is_deny "$o"; }
 allows()  { local o; o="$(guard_out "$@")"; ! is_deny "$o"; }
 
-# 攔截與放行案例放在共用案例檔，Playground 的 JS 比對器也跑同一份（tests/playground.test.sh）
+# 攔截與放行案例放在共用案例檔，python 與 bash fallback 兩種模式都跑
 CASES="$ROOT/tests/fixtures/guard-cases.tsv"
 DENY_CASES=()
 ALLOW_CASES=()
@@ -186,6 +186,51 @@ if command -v python3 >/dev/null 2>&1; then
   check "案例不符時 exit 1" '[ "$rc_cases" -eq 1 ]'
   check "列出預期與實際判定" 'printf "%s" "$out_cases" | grep -q "預期 allow，實際 deny（custom/infra）"'
   check "案例格式錯誤被指出" 'printf "%s" "$out_cases" | grep -q "bad-cases.tsv:2"'
+
+  # 引號與 heredoc 清空（mask_inert）在 hook-guard.py 與 lib/guard-command.awk 各有一份，兩份輸出要逐筆相同。
+  # 固定種子的隨機指令，專挑引號、heredoc、$( )、分隔符號這些容易出錯的組合，再加上共用案例檔的每一筆。
+  echo "▸ 引號與 heredoc 清空：python 與 awk（bash fallback）輸出一致"
+  mask_report="$(python3 - "$PYG" "$ROOT/scripts/lib/guard-command.awk" "$CASES" "$ROOT/tests/fixtures/guard-multiline-cases.tsv" <<'PY'
+import importlib.util, json, subprocess, sys
+spec = importlib.util.spec_from_file_location("hook_guard", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+TOKENS = ["echo", "printf", "cat", "tee", "git", "commit", "gh", "pr", "bash", "-c", "-m", " ", " ", " ",
+  "'", "'", '"', '"', "$(", "$((", ")", "(", "`", "\\", "<<", "<<-", "<<<", "EOF", "'EOF'", "A", "'A'", "\n", "\n",
+  "\t", "#", " #", "$'", "esac", "./x", "$x", "-v", "'EOF'x", "&&", "||", ";", ";;", "&", "|", ">", "<", ">(", "<(", "&>",
+  "x", "rm", "中文", "$", "{", "}"]
+seed = 20261112
+def rand(n):
+    global seed
+    seed = (seed * 1103515245 + 12345) % 2147483648
+    return seed % n
+fuzz = ["".join(TOKENS[rand(len(TOKENS))] for _ in range(1 + rand(25))) for _ in range(400)]
+cases = []
+for path, multiline in ((sys.argv[3], False), (sys.argv[4], True)):
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            cmd = line.split("\t", 1)[1]
+            cases.append(cmd.replace("\\n", "\n").replace("\\t", "\t") if multiline else cmd)
+inputs = cases + fuzz
+diffs = []
+for cmd in inputs:
+    # 跟 Claude Code 實際送的一樣，中文直接是 UTF-8（不轉成 \uXXXX）
+    payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False)
+    awk = subprocess.run(["awk", "-v", "MASK_ONLY=1", "-f", sys.argv[2]], input=payload, capture_output=True, text=True).stdout
+    if awk != mod.mask_inert(cmd):
+        diffs.append(cmd)
+print(len(inputs), len(diffs), json.dumps(diffs[:3], ensure_ascii=False))
+PY
+)"
+  read -r mask_total mask_diff mask_sample <<< "$mask_report"
+  check "python 與 awk 輸出一致（${mask_total:-0} 筆，含 400 筆隨機）" '[ "${mask_total:-0}" -gt 400 ] && [ "${mask_diff:-1}" -eq 0 ]'
+  [ "${mask_diff:-1}" -eq 0 ] || echo "  差異：$mask_sample" >&2
+  check "只是提到的文字被清空" '[ "$(python3 -c "import importlib.util,sys;s=importlib.util.spec_from_file_location(\"h\",sys.argv[1]);m=importlib.util.module_from_spec(s);s.loader.exec_module(m);print(m.mask_inert(sys.argv[2]))" "$PYG" "echo \"git reset --hard\" && ls")" = "echo \"\" && ls" ]'
+else
+  echo "▸ 略過 python 與 awk 清空一致性（環境沒有 python3）"
 fi
 
 echo "▸ hook-guard：策略檔搜尋停在 git root，不讀上層目錄"

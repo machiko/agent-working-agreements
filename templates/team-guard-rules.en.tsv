@@ -12,7 +12,7 @@
 # Placeholders: {S} space or tab; {NS} non-space, non-quote; {E} end of word
 # Avoid \b \s \d \w and (?…): without python3 the hook falls back to grep -E, which doesn't support them
 #
-# Try rules in the Playground first: https://machiko.github.io/agent-working-agreements/
+# Add should-block (deny) and should-allow (allow) examples to .agreements/guard-cases.tsv, then run install.sh --sync to verify.
 # Broken lines are skipped with a warning at run time; install.sh --sync lists them and --check-drift fails.
 #
 # Example (remove the leading # to enable):

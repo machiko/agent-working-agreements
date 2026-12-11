@@ -1,14 +1,13 @@
 name: pages
 
-# 規則命中測試台（playground/）部署到 GitHub Pages。
-# data.json 在這裡從 guard-rules.tsv 與 rules/ 產生，不 commit，避免跟原始檔不一致。
+# 規則檔健檢（playground/）部署到 GitHub Pages。頁面是純靜態檔，不需要產生資料。
 on:
   push:
     branches: [main]
     paths:
       - "playground/**"
-      - "scripts/lib/guard-rules.tsv"
-      - "rules/**"
+      - "tests/checkup.test.sh"
+      - "tests/playground.test.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -34,14 +33,13 @@ jobs:
         with:
           node-version: 20
 
-      - name: 比對邏輯測試（跟 hook-guard 一致才部署）
+      - name: 規則檔健檢測試（通過才部署）
         run: bash tests/playground.test.sh
 
       - name: 產生網站
         run: |
           mkdir -p _site
           cp playground/*.html playground/*.css playground/*.js _site/
-          node playground/build-data.mjs > _site/data.json
 
       - uses: actions/configure-pages@v5
 

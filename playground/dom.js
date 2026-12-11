@@ -22,19 +22,3 @@ export function h(tag, attrs = {}, ...children) {
   }
   return el;
 }
-
-/** 把 text 依 [start, end) 切成前段、標記段、後段 */
-export function highlight(text, range, className) {
-  if (!range) return [text];
-  const [start, end] = range;
-  // 空字串命中（例如 {E} 只吃到行尾）也要看得到位置
-  const marked = text.slice(start, end) || "␣";
-  return [text.slice(0, start), h("mark", { class: className }, marked), text.slice(end)];
-}
-
-export function nonEmptyLines(text) {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}

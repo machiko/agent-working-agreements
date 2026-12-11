@@ -90,7 +90,7 @@ def expand(pattern: str) -> str:
 # 遇到沒模擬的語法，或可能把資料當指令執行的寫法，整條指令都不清空（_Bail）：
 #   任何一條管線的指令不在 SAFE_WORDS（只讀寫資料的指令），或是動態組出的名稱、git 全域選項、其他 gh 子指令；
 #   出現 case／esac、alias、function、name() 函式定義；heredoc 結束字後面還黏著其他字。
-# 這段邏輯在 lib/guard-command.awk（bash fallback）與 playground/guard-lex.js 各有一份，要一起改。
+# 這段邏輯在 lib/guard-command.awk（bash fallback）也有一份，要一起改；tests/hook-guard.test.sh 會比對兩份輸出。
 QUOTE_INERT = re.compile(r"^[ \t\n]*((echo|printf)([ \t\n]|$)|git[ \t]+(commit|tag)([ \t\n]|$)|gh[ \t]+(pr|issue|release|api)([ \t\n]|$))")
 PRINTF_V = re.compile(r"^[ \t\n]*printf[ \t]+-v")
 HEREDOC_SINK = re.compile(r"^[ \t\n]*(cat|tee)([ \t\n]|$)")

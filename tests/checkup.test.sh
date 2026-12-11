@@ -205,7 +205,7 @@ console.log("▸ v2：只查指令句、可複製的解法");
   check("B1 技術棧事實清單不報沒理由", r.noReason.length === 0);
 }
 {
-  const r = runCheckup("1. **`app/Enums/AuditAction.php`** — 若 action 尚未存在，新增對應 enum 值\n2. **Controller** — 在操作成功後呼叫\n");
+  const r = runCheckup("1. **`src/models/order.ts`** — 若欄位尚未存在，新增對應型別\n2. **Service** — 在儲存成功後呼叫\n");
   check("B2 操作步驟不報沒理由", r.noReason.length === 0);
 }
 {

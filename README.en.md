@@ -43,7 +43,7 @@ Two lines in Claude Code:
 
 Then run `/agreements:setup` to get a rule set recommended for your project's stack. Cursor, Copilot, Windsurf, and AGENTS.md (Codex, Aider) install with one `curl` line; see the [full install guide](#-install-for-your-ai-agent).
 
-🧪 Want to see how the blocking rules decide first? Try commands in the [Playground](https://machiko.github.io/agent-working-agreements/), no install needed.
+🧪 Want to check your own CLAUDE.md first? Paste it into the [rules checkup](https://machiko.github.io/agent-working-agreements/) to see what could be improved. No install, nothing is uploaded.
 
 ---
 
@@ -309,6 +309,7 @@ Through Claude Code's plugin hook mechanism, high-risk destructive commands are 
 - 🛑 **No credential leaks**: blocks commands that send `.env` via `curl`, `wget`, `nc`, `scp`, etc.
 - 💡 When blocked, the agent receives the reason; set `AGREEMENTS_HOOKS_DISABLE=1` to temporarily skip interception (has no effect when the team policy sets `prohibit_disable_hooks`)
 - ⚙️ Interception rules are kept in [`scripts/lib/guard-rules.tsv`](scripts/lib/guard-rules.tsv). With `python3` available, commands are parsed in Python; without it, Bash matches the same rules with the same behavior
+- 🧾 Both modes run the same case file, [`tests/fixtures/guard-cases.tsv`](tests/fixtures/guard-cases.tsv). When you add a guard rule, add should-block and should-allow cases there.
 - 👥 Teams can add their own rules in `.agreements/guard-rules.tsv` next to the policy file; they can only block more, never relax a built-in rule (see the [team guide](docs/team.en.md#team-guard-rules))
 - 💬 Merely mentioning a command is not blocked: text inside quotes for commands such as `echo`, `printf`, `git commit -m`, and `gh pr create --body`, and heredoc bodies written to files by `cat` or `tee`, are treated as data and not matched; anything that gets executed, such as `| sh`, `bash -c`, or `$(…)`, is still blocked. If any part of the same command runs something other than a data-only command (e.g. `bash`, `make`, `npm`, `./x.sh`), or uses syntax the matcher does not model, the whole command is matched as is
 - ⚠️ Known limitation: mentions inside quotes for other commands (e.g. `grep "git push --force"`) are still blocked; a command written to a file and run in a later step is not caught. The hook guards against accidents; it is not a security boundary
@@ -344,12 +345,11 @@ Scans Git staged changes, diffs, or a given commit to catch common high-risk cha
 scripts/audit.sh --install-hook
 ```
 
-### 🧪 Rule Hit Playground ([Playground](https://machiko.github.io/agent-working-agreements/))
-Edit rules and paste samples in the browser to see which rule hits:
-- **Command guard**: enter commands to see how they split into sub-commands, which guard rule hits, and which segment an allow-exception lets through. Edit or add rules and test again.
-- **Rule loading**: enter file paths to see which rules would load. Each rule shows how many paths it matched and warns when it matches more than half, which suggests the glob may be too broad.
-- The matcher is verified against the same case file as `hook-guard`, [`tests/fixtures/guard-cases.tsv`](tests/fixtures/guard-cases.tsv). When you add a guard rule, add should-block and should-allow cases there.
-- Local preview: `node playground/build-data.mjs > playground/data.json && python3 -m http.server -d playground`
+### 🧪 Rules Checkup ([open online](https://machiko.github.io/agent-working-agreements/))
+Paste your own `CLAUDE.md`, `AGENTS.md`, or `.cursorrules` and check it in the browser. Nothing is uploaded or written to the URL. The page is in Traditional Chinese.
+- **Visible issues**: vague sentences, too many emphasis words, rules that could become hooks (with copyable examples), rules that may lack a reason, duplicates, and how many tokens each section takes
+- **Issues that need judgment**: contradictions, which sections should always load or load on demand, and whether removing a line would cause mistakes. Copy the deep-checkup prompt the page builds and paste it into your own AI.
+- Local preview: `python3 -m http.server -d playground`
 
 ### 📝 Capture Incidents on the Spot (`/agreements:record`)
 When the agent makes a new basic mistake, run this skill. It walks you through a guided Q&A (*symptom → root cause → prevention*), anonymizes the result, and saves it as a custom rule:
@@ -471,6 +471,8 @@ scripts/check-i18n.sh        # English rules in sync with the Chinese source (ha
 bash tests/install.test.sh   # Full multi-agent install and restore tests
 bash tests/audit.test.sh     # Active gate interception tests
 bash tests/hook-guard.test.sh  # Runtime interception (python3 and bash modes) and Git hook install tests
+bash tests/playground.test.sh  # Rules checkup page and logic tests
+bash tests/rule-paths.test.sh  # Rule paths load-scope tests
 bash tests/policy.test.sh    # Team policy file search and parsing tests
 bash tests/team.test.sh      # Team setup, sync, team rules and drift tests
 bash tests/doctor.test.sh    # Rule checkup and auto-fix tests
