@@ -190,7 +190,8 @@ if command -v python3 >/dev/null 2>&1; then
   # 引號與 heredoc 清空（mask_inert）在 hook-guard.py 與 lib/guard-command.awk 各有一份，兩份輸出要逐筆相同。
   # 固定種子的隨機指令，專挑引號、heredoc、$( )、分隔符號這些容易出錯的組合，再加上共用案例檔的每一筆。
   echo "▸ 引號與 heredoc 清空：python 與 awk（bash fallback）輸出一致"
-  mask_report="$(python3 - "$PYG" "$ROOT/scripts/lib/guard-command.awk" "$CASES" "$ROOT/tests/fixtures/guard-multiline-cases.tsv" <<'PY'
+  # 先把 python 寫成檔案再執行：macOS 內建的 bash 3.2 解析 $( ) 裡含引號、括號的 heredoc 會出錯
+  cat > "$TMP/mask_check.py" <<'PY'
 import importlib.util, json, subprocess, sys
 spec = importlib.util.spec_from_file_location("hook_guard", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
@@ -225,7 +226,7 @@ for cmd in inputs:
         diffs.append(cmd)
 print(len(inputs), len(diffs), json.dumps(diffs[:3], ensure_ascii=False))
 PY
-)"
+  mask_report="$(python3 "$TMP/mask_check.py" "$PYG" "$ROOT/scripts/lib/guard-command.awk" "$CASES" "$ROOT/tests/fixtures/guard-multiline-cases.tsv")"
   read -r mask_total mask_diff mask_sample <<< "$mask_report"
   check "python 與 awk 輸出一致（${mask_total:-0} 筆，含 400 筆隨機）" '[ "${mask_total:-0}" -gt 400 ] && [ "${mask_diff:-1}" -eq 0 ]'
   [ "${mask_diff:-1}" -eq 0 ] || echo "  差異：$mask_sample" >&2
