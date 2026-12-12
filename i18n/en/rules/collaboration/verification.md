@@ -1,5 +1,5 @@
 ---
-source_sha256: 9f7307491d0bff59ea99f06f2396361cef9d857ced0d49c5d49f50cfbe7eb401
+source_sha256: e6bf567d6888c8857f8ee94107f9705b9282fab354fa31dd84d263914d49c6ba
 category: collaboration
 tier: core
 sources:
@@ -25,6 +25,8 @@ Before each task, name a check that can produce "pass" or "fail": which test to 
 A "done" report must include the **commands actually run** and the **key output**, e.g. the number of tests passed and failed, the key output lines, a screenshot. "Should pass" is not "passed": without evidence it isn't done; report it as "unverified".
 
 The same goes for git and file operations: before reporting "committed", "reverted", or "deleted", check the real state with read-only commands (`git log`, `git status`, `ls`); don't conclude from conversation memory alone.
+
+With this project's Claude Code plugin installed, a Stop hook blocks once when a reply says the tests passed but no test or check command succeeded in that turn (`scripts/verify-claims.sh`).
 
 ## Checks can lie too
 

@@ -324,6 +324,8 @@ scripts/review.sh --staged     # 審查暫存區變更
   ```
 
   `ask` 規則比 `allow` 優先，auto 模式下也會跳出確認。它跟 hook 一樣比對指令文字，擋不到所有變形寫法，兩者是互補的兩層；格式見 [Claude Code 權限設定](https://code.claude.com/docs/en/permissions)
+- ✅ **說「測試通過」就要真的跑過**：回覆說測試通過、已驗證或 CI 全綠，但這一輪（從你最後一次送出訊息起）沒有成功執行任何測試或檢查指令（`npm test`、`pytest`、`go test`、`scripts/check-*.sh`、`gh pr checks` 等），Stop hook 會擋下一次，請 Agent 實際執行並貼出輸出，或寫明證據來源；被擋後的下一次一律放行，不會卡住。子代理跑的測試也算數；失敗的測試不算。只記錄「這一輪有沒有跑」，不存指令內容、不讀對話紀錄。停用方式同上（`AGREEMENTS_HOOKS_DISABLE=1`）
+  - ⚠️ 已知限制：先跑測試、之後又改檔沒重跑，不會擋；背景執行的測試一啟動就算跑過；在下一輪才回報背景測試結果會被擋一次（寫明來源後放行）；接了 `| tail` 的測試指令以最後一個指令的結果為準。沒有 `python3` 時這個 hook 不作用
 
 **為 Cursor、Windsurf 或一般終端機安裝跨工具通用防線：**
 ```bash
@@ -467,6 +469,7 @@ scripts/check-i18n.sh        # 英文守則與中文來源同步（雜湊、結�
 bash tests/install.test.sh   # 多 Agent 安裝與還原完整測試
 bash tests/audit.test.sh     # 主動防線攔截行為測試
 bash tests/hook-guard.test.sh  # 執行期攔截（python3 與 bash 兩種模式）與 Git hook 安裝測試
+bash tests/verify-claims.test.sh # 說測試通過卻沒跑就擋下的 Stop hook 測試
 bash tests/playground.test.sh  # 規則檔健檢頁面與判斷邏輯測試
 bash tests/rule-paths.test.sh  # 守則 paths 載入範圍測試
 bash tests/policy.test.sh    # 團隊策略檔搜尋與解析測試

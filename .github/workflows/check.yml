@@ -29,6 +29,9 @@ jobs:
       - name: 執行期主動防線 Hook 測試（python3 與 bash fallback 兩種模式）
         run: bash tests/hook-guard.test.sh
 
+      - name: 說測試通過卻沒跑就擋下（Stop hook）測試
+        run: bash tests/verify-claims.test.sh
+
       - name: 規則檔健檢（playground）測試
         run: bash tests/playground.test.sh
 
