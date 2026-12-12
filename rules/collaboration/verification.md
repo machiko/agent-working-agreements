@@ -25,6 +25,8 @@ enforced_by:
 
 git 和檔案操作也一樣：回報「已 commit」、「已撤銷」、「已刪除」之前，先用唯讀指令（`git log`、`git status`、`ls`）核對真實狀態，不要只憑對話記憶下結論。
 
+在 Claude Code 裝了本專案的 plugin 時，回覆說測試通過、這一輪卻沒有成功執行任何測試或檢查指令，Stop hook 會擋下一次（`scripts/verify-claims.sh`）。
+
 ## 檢查本身也可能說謊
 
 **為什麼：** 以下都是「看起來綠了，其實沒驗到」的實例：

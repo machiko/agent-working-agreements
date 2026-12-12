@@ -324,6 +324,8 @@ Through Claude Code's plugin hook mechanism, high-risk destructive commands are 
   ```
 
   `ask` rules take precedence over `allow` and still prompt in auto mode. Like the hook, they match command text and can't catch every variant, so the two are complementary layers; see [Claude Code permissions](https://code.claude.com/docs/en/permissions) for the format
+- ✅ **"Tests passed" means they actually ran**: if a reply says the tests passed, the build succeeded, or CI is green, but no test or check command (`npm test`, `pytest`, `go test`, `scripts/check-*.sh`, `gh pr checks`, …) succeeded in that turn (since your last message), a Stop hook blocks once and asks the agent to run it and paste the output, or say where the evidence came from. The next stop is always allowed, so it never gets stuck. Tests run by subagents count; failed tests don't. It only records whether something ran in this turn; it doesn't store commands or read the transcript. Disable it the same way (`AGREEMENTS_HOOKS_DISABLE=1`)
+  - ⚠️ Known limits: editing files after the tests ran without rerunning isn't caught; a background test counts as run as soon as it starts; reporting background results in a later turn is blocked once (allowed after naming the source); a test command piped into `| tail` counts by the last command's result. The hook does nothing without `python3`
 
 **Install the cross-tool universal guardrails for Cursor, Windsurf, or plain terminals:**
 ```bash
@@ -471,6 +473,7 @@ scripts/check-i18n.sh        # English rules in sync with the Chinese source (ha
 bash tests/install.test.sh   # Full multi-agent install and restore tests
 bash tests/audit.test.sh     # Active gate interception tests
 bash tests/hook-guard.test.sh  # Runtime interception (python3 and bash modes) and Git hook install tests
+bash tests/verify-claims.test.sh # Stop hook that blocks "tests passed" claims when nothing ran
 bash tests/playground.test.sh  # Rules checkup page and logic tests
 bash tests/rule-paths.test.sh  # Rule paths load-scope tests
 bash tests/policy.test.sh    # Team policy file search and parsing tests
