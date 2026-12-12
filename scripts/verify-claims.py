@@ -22,9 +22,9 @@ MAX_PROMPT_ID = 128
 STALE_SECONDS = 7 * 24 * 3600
 
 REASONS = {
-    "zh-TW": "你的回覆說測試通過／已驗證，但這一輪沒有執行任何測試或檢查指令。"
+    "zh-TW": "你的回覆說測試通過、建置成功或 CI 全綠，但這一輪沒有執行任何測試或檢查指令。"
              "請實際執行並貼出關鍵輸出；如果證據來自先前回合或 CI，請在回覆中寫明來源。",
-    "en": "Your reply says the tests passed or the work is verified, but you did not run any test "
+    "en": "Your reply says the tests passed, the build succeeded, or CI is green, but you did not run any test "
           "or check command in this turn. Run it and paste the key output; if the evidence comes "
           "from an earlier turn or CI, say where it came from in your reply.",
 }
@@ -32,7 +32,7 @@ REASONS = {
 # ── 聲稱判斷 ────────────────────────────────────────────
 # 先遮掉程式碼與引用：fenced code、反引號、「」『』、雙引號。ASCII 單引號不遮（didn't、it's）。
 MASKS = [
-    re.compile(r"```.*?(```|$)", re.S),
+    re.compile(r"(```|~~~).*?(\1|$)", re.S),
     re.compile(r"`[^`\n]*`"),
     re.compile(r"「[^」]*」"),
     re.compile(r"『[^』]*』"),
@@ -51,8 +51,16 @@ CLAIM_RES = [
 ]
 NEGATION_RE = re.compile(
     r"(沒有?跑|沒有執行|未執行|尚未執行|還沒跑|沒辦法跑|無法執行|不能說|無法確認"
+    r"|沒有?(通過|過|綠|成功)|還沒(有)?(通過|過|綠|成功)|未(能)?(通過|過|成功)|不(通過|成功)|失敗"
+    r"|\b(not|didn'?t|don'?t|doesn'?t|haven'?t|hasn'?t|won'?t|failed\s+to)\s+(yet\s+)?(pass|passing|passed|succeed|green)\b"
+    r"|\bfail(s|ed|ing|ure)?\b"
     r"|\bnot\s+(been\s+)?run\b|\bdidn'?t\s+run\b|\bhaven'?t\s+run\b|\bhasn'?t\s+been\s+run\b"
     r"|\bcan'?t\s+say\b|\bcannot\s+(say|confirm)\b|\bunable\s+to\s+run\b)",
+    re.I,
+)
+# 「0 失敗」「沒有失敗」「no failures」是通過的佐證，不是否定：判斷否定詞前先拿掉
+ZERO_FAILURE_RE = re.compile(
+    r"(\b0\s*|零\s*|沒有\s*|無\s*|\bno\s+|\bwithout\s+(any\s+)?)(個\s*)?(失敗|錯誤|failures?|failed|fails|errors?)",
     re.I,
 )
 SENTENCE_SPLIT = re.compile(r"(?<=[。！？!?\n])|(?<=\.)\s+")
@@ -68,17 +76,23 @@ def claims_pass(message: Any) -> bool:
     if not isinstance(message, str) or not message:
         return False
     for sentence in SENTENCE_SPLIT.split(mask(message)):
-        if not sentence or NEGATION_RE.search(sentence):
+        stripped = sentence.strip()
+        if not stripped or NEGATION_RE.search(ZERO_FAILURE_RE.sub(" ", stripped)):
             continue
+        if stripped.endswith(("?", "？")) or re.search(r"(嗎|呢)\s*[?？]?$", stripped):
+            continue  # 疑問句不是聲稱
         if any(p.search(sentence) for p in CLAIM_RES):
             return True
     return False
 
 
 # ── 驗證指令判斷：切段後看首詞 ───────────────────────────
-SPLIT_RE = re.compile(r"&&|\|\||;|\||\n")
 ENV_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 WRAPPERS = {"env", "time", "nice", "command", "exec", "sudo"}
+# 「工具 子指令」形式的執行器：uv run pytest、poetry run pytest、bundle exec rspec
+RUNNER_SHELLS = {("uv", "run"), ("poetry", "run"), ("pipenv", "run"), ("bundle", "exec"), ("hatch", "run"), ("pdm", "run")}
+# 套件管理與 make 的帶值旗標：跳過旗標與它的值，再看子指令
+VALUE_FLAGS = {"--filter", "-F", "--prefix", "--cwd", "-C", "--dir", "-w", "--workspace", "-f", "--file", "--directory"}
 PKG_RUNNERS = {"npm", "pnpm", "yarn", "bun"}
 PKG_SCRIPTS = {"test", "lint", "typecheck", "check", "build", "verify"}
 NPX = {"npx", "bunx"}
@@ -125,9 +139,22 @@ def strip_prefix(tokens: List[str]) -> List[str]:
                 i += 1  # 時間
         elif tok in ("cd", "pushd"):
             return []  # cd 自己不是驗證；後面的段另外判斷
+        elif i + 1 < len(tokens) and (tok, tokens[i + 1]) in RUNNER_SHELLS:
+            i += 2
         else:
             break
     return tokens[i:]
+
+
+def skip_flags(args: List[str]) -> List[str]:
+    """拿掉開頭的旗標（帶值旗標連同值一起），回傳剩下的參數。"""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        flag = args[i]
+        i += 1
+        if flag in VALUE_FLAGS and "=" not in flag and i < len(args):
+            i += 1
+    return args[i:]
 
 
 def is_script_path(arg: str) -> bool:
@@ -139,7 +166,7 @@ def is_verify_segment(segment: str) -> bool:
     if not tokens:
         return False
     head = os.path.basename(tokens[0])
-    rest = tokens[1:]
+    rest = skip_flags(tokens[1:]) if head in PKG_RUNNERS or head == "make" else tokens[1:]
     nxt = rest[0] if rest else ""
     if head in PKG_RUNNERS:
         if nxt == "run" and len(rest) > 1:
@@ -156,7 +183,7 @@ def is_verify_segment(segment: str) -> bool:
         return rest[1] in {"pytest", "unittest", "mypy", "ruff", "tox"}
     if head == "node":
         return "--test" in rest
-    if head in ("gradlew", "./gradlew"):
+    if head == "gradlew":
         return bool(set(rest) & SUBCOMMAND_TOOLS["gradle"])
     if head in SUBCOMMAND_TOOLS:
         return nxt in SUBCOMMAND_TOOLS[head]
@@ -170,10 +197,41 @@ def is_verify_segment(segment: str) -> bool:
     return is_script_path(tokens[0])
 
 
+def split_segments(command: str) -> List[str]:
+    """只在引號外依 &&、||、;、|、& 與換行切段；引號與反斜線內的分隔符不算。"""
+    segments: List[str] = []
+    buf: List[str] = []
+    quote = ""
+    i = 0
+    while i < len(command):
+        ch = command[i]
+        if ch == "\\" and quote != "'" and i + 1 < len(command):
+            buf.append(command[i:i + 2])
+            i += 2
+            continue
+        if quote:
+            if ch == quote:
+                quote = ""
+            buf.append(ch)
+        elif ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+        elif ch in ";|&\n":
+            segments.append("".join(buf))
+            buf = []
+            while i + 1 < len(command) and command[i + 1] in "|&":
+                i += 1
+        else:
+            buf.append(ch)
+        i += 1
+    segments.append("".join(buf))
+    return [seg for seg in segments if seg.strip()]
+
+
 def is_verify_command(command: Any) -> bool:
     if not isinstance(command, str) or not command.strip():
         return False
-    return any(is_verify_segment(seg) for seg in SPLIT_RE.split(command))
+    return any(is_verify_segment(seg) for seg in split_segments(command))
 
 
 # ── 狀態檔（任何異常回傳 None ＝ fail open）─────────────────
@@ -186,7 +244,8 @@ def state_dir(create: bool) -> Optional[str]:
         if not create:
             return path  # 目錄還沒建：這個使用者從沒記錄過，屬正常狀態
         try:
-            os.mkdir(path, 0o700)
+            # exist_ok：另一個 hook 同時建好也照樣往下驗證 owner、symlink 與權限
+            os.makedirs(path, 0o700, exist_ok=True)
         except OSError:
             return None
         st = os.lstat(path)

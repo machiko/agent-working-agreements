@@ -74,11 +74,15 @@ check "策略檔 lang=en → 英文 reason" 'CWD="$TMP/team" stop_json "$s" p1 "
 check "AGREEMENTS_LANG=en → 英文 reason" 'stop_json "$s" p1 "All tests passed" | AGREEMENTS_LANG=en bash "$HOOK" --check 2>/dev/null | grep -q "did not run any test"'
 
 echo "▸ A8、A12、A15 異常輸入與狀態檔（fail open）"
-check "A8 輸入不是 JSON → exit 0、沒有輸出" '[ -z "$(printf "not json" | bash "$HOOK" --check 2>/dev/null)" ] && printf "not json" | bash "$HOOK" --record >/dev/null 2>&1'
+a8_out="$(printf 'not json' | bash "$HOOK" --check 2>/dev/null)"; a8_rc=$?
+check "A8 輸入不是 JSON → --check exit 0、沒有輸出" '[ "$a8_rc" -eq 0 ] && [ -z "$a8_out" ]'
+check "A8 輸入不是 JSON → --record exit 0" 'printf "not json" | bash "$HOOK" --record >/dev/null 2>&1'
 check "A8 session_id 含 ../ → 放行" 'allowed "../evil" p1 "測試都通過了"'
 record "../evil" p1 "npm test"
 check "A8 session_id 含 ../ → 不寫檔" '[ -z "$(find "$TMPDIR" -name "evil*" 2>/dev/null)" ] && [ ! -e "$TMP/evil" ]'
 check "A12 沒有 prompt_id → 放行" 'allowed "$(sid)" - "測試都通過了"'
+check "A12 prompt_id 含換行 → 放行" 'allowed "$(sid)" "p1
+p2" "測試都通過了"'
 check "A12 prompt_id 超過 128 字 → 放行" 'allowed "$(sid)" "$(printf "x%.0s" $(seq 1 130))" "測試都通過了"'
 check "A12b 全新 session、沒有狀態檔 → 擋下" 'blocked "$(sid)" p1 "測試都通過了"'
 rm -rf "$TMPDIR"/agreements-verify-*; mkdir -p "$TMP/elsewhere"; ln -s "$TMP/elsewhere" "$TMPDIR/agreements-verify-$(id -u)"
@@ -88,7 +92,10 @@ check "A15 狀態目錄是 symlink → 放行" 'allowed "$s" p1 "測試都通過
 rm -f "$TMPDIR/agreements-verify-$(id -u)"
 
 echo "▸ A9 沒有 python3"
-check "A9 PATH 沒有 python3 → exit 0、沒有輸出" '[ -z "$(stop_json "$(sid)" p1 "測試都通過了" | PATH=/nonexistent /bin/bash "$HOOK" --check 2>&1)" ]'
+a9_in="$(stop_json "$(sid)" p1 "測試都通過了")"
+a9_out="$(printf '%s' "$a9_in" | PATH=/nonexistent /bin/bash "$HOOK" --check 2>&1)"; a9_rc=$?
+check "A9 PATH 沒有 python3 → exit 0" '[ "$a9_rc" -eq 0 ]'
+check "A9 PATH 沒有 python3 → 沒有輸出" '[ -z "$a9_out" ]'
 
 echo "▸ A10、A10b 驗證指令判斷"
 for c in 'echo npm test' 'cat tests/a.test.sh' 'grep "npm test" README.md' 'git log --grep pytest' 'ls tests/'; do
@@ -112,6 +119,47 @@ check "A13 單引號撇號不吃掉聲稱（didn'\''t…passed）" 'blocked "$s"
 check "A14 I verified line 10 → 放行" 'allowed "$s" p1 "I verified line 10 matches the spec."'
 check "A14 信箱已驗證 → 放行" 'allowed "$s" p1 "使用者的信箱已驗證，登入流程正常顯示。"'
 check "其他聲稱：全綠 → 擋下" 'blocked "$s" p1 "CI 全綠，可以合併。"'
+check "~~~ 圍起來的 log → 放行" 'allowed "$s" p1 "log：
+~~~
+All tests passed
+~~~
+還沒在本機跑。"'
+
+echo "▸ 審查 HIGH：否定結果與疑問句不算聲稱"
+s="$(sid)"
+for m in "因為少 import，所以測試沒通過。" "CI 還沒綠，等它跑完。" "測試未通過，錯在第 3 行。" "測試通過了嗎？" "Do the tests pass?" "The tests failed on line 3." "Tests didn't pass because of a missing import." "建置失敗，缺少套件。"; do
+  check "「${m}」→ 放行" 'allowed "$s" p1 "$m"'
+done
+
+s="$(sid)"
+for m in "測試都通過了，0 失敗。" "測試全部通過，沒有失敗。" "All tests passed, 0 failed." "All tests passed with no failures."; do
+  check "「${m}」（0 失敗仍是聲稱）→ 擋下" 'blocked "$s" p1 "$m"'
+done
+
+echo "▸ 審查 MEDIUM：引號內的分隔符、monorepo 旗標與執行器包裝"
+for c in 'git commit -m "fix; pytest -q"' "echo 'a && npm test'" 'printf "x | go test ./..."'; do
+  s="$(sid)"; record "$s" p1 "$c"
+  check "A10 只跑「${c}」→ 擋下" 'blocked "$s" p1 "測試通過"'
+done
+for c in 'pnpm --filter web test' 'npm --prefix web test' 'yarn --cwd web test' 'make -C sub test' 'uv run pytest' 'poetry run pytest -q' 'bundle exec rspec' 'pnpm -r run lint'; do
+  s="$(sid)"; record "$s" p1 "$c"
+  check "A10b 跑「${c}」→ 放行" 'allowed "$s" p1 "測試通過"'
+done
+
+echo "▸ 審查 MEDIUM：狀態目錄並發建立"
+check "mkdir 遇到 FileExistsError 仍照常記錄" 'TMPDIR="$TMP/race" python3 - "$ROOT/scripts/verify-claims.py" <<'"'"'PY'"'"'
+import importlib.util, os, sys
+os.makedirs(os.environ["TMPDIR"], exist_ok=True)
+spec = importlib.util.spec_from_file_location("vc", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+real = os.mkdir
+def racing(path, mode=0o777):
+    real(path, mode)            # 另一個 hook 剛好先建好
+    raise FileExistsError(path)
+m.os.mkdir = racing
+m.record({"hook_event_name": "PostToolUse", "session_id": "race1", "prompt_id": "p1", "tool_input": {"command": "npm test"}})
+m.os.mkdir = real
+sys.exit(0 if m.recorded_prompt("race1") == "p1" else 1)
+PY'
 
 echo "▸ hooks.json 註冊"
 check "hooks.json 有 PostToolUse(Bash) 呼叫 --record" 'python3 -c "import json,sys; d=json.load(open(\"$ROOT/hooks/hooks.json\")); h=d[\"hooks\"]; ok=any(\"verify-claims.sh\\\" --record\" in x[\"command\"] for e in h.get(\"PostToolUse\",[]) if e.get(\"matcher\")==\"Bash\" for x in e[\"hooks\"]); sys.exit(0 if ok else 1)"'

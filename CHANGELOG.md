@@ -6,7 +6,7 @@
 
 ### Added
 
-- 新增 Claude Code Stop hook：Agent 回覆說測試通過、已驗證或 CI 全綠，但這一輪沒有成功執行任何測試或檢查指令時，擋下一次並請它實際執行或寫明證據來源；被擋後下一次一律放行。只記錄這一輪有沒有跑，不存指令內容、不讀對話紀錄；可用 `AGREEMENTS_HOOKS_DISABLE=1` 停用（`scripts/verify-claims.sh`）
+- 新增 Claude Code Stop hook：Agent 回覆說測試通過、建置成功或 CI 全綠，但這一輪沒有成功執行任何測試或檢查指令時，擋下一次並請它實際執行或寫明證據來源；被擋後下一次一律放行。只記錄這一輪有沒有跑，不存指令內容、不讀對話紀錄；可用 `AGREEMENTS_HOOKS_DISABLE=1` 停用（`scripts/verify-claims.sh`）
 - 新增 Playground「規則檔健檢」：貼上 `CLAUDE.md`、`AGENTS.md`，在瀏覽器裡找出太籠統的句子、太多強調詞、可以改成 hook 的規則（附可複製的 commit-msg、pre-commit、pre-push 與 Claude Code hook 範例）、沒寫理由的要求、重複，並列出每一段佔多少 tokens；另產生兩階段的深度健檢 prompt，貼給自己的 AI 找前後矛盾、規劃哪些段落按需載入。內容不上傳、不寫進網址
 - 規則檔健檢新增「用範例試試」：手邊沒有規則檔也能按一下載入合成範例，看每一項檢查會抓到什麼
 - 規則檔健檢新增「改完再檢一次」：貼上 AI 改好的新版，對照前後的 tokens 與各項問題數，列出新版新增或改寫後仍命中的問題；可下載只有數字、不含規則原文的對照圖（PNG）
