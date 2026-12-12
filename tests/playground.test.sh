@@ -18,4 +18,5 @@ if grep -q 'src="app.js"' "$html" && [ -f "$ROOT/playground/app.js" ]; then echo
 
 bash "$ROOT/tests/checkup.test.sh" || rc=1
 bash "$ROOT/tests/checkup-compare.test.sh" || rc=1
+bash "$ROOT/tests/checkup-i18n.test.sh" || rc=1
 exit "$rc"
